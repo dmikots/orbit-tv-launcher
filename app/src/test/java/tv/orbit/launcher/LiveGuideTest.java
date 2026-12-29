@@ -22,6 +22,9 @@ public final class LiveGuideTest {
         parsesOffsetsAndRejectsBadDates();
         readsCompleteXmlBeforeTransportCloses();
         boundsDecodedXmlSize();
+        acceptsOnlyFinishedProgrammesAfterAReadDeadline();
+        rejectsCorruptPartialData();
+        publishesPartialThenKeepsTheRicherAnswer();
         requestsTheUnshiftedFederalSchedules();
         selectsCurrentAndFutureAcrossGaps();
         rejectsExternalEntitiesAndMalformedXml();
@@ -103,6 +106,107 @@ public final class LiveGuideTest {
         try(GZIPOutputStream gzip=new GZIPOutputStream(result)){gzip.write(bytes);}
         return result.toByteArray();
     }
+
+    private static void acceptsOnlyFinishedProgrammesAfterAReadDeadline() throws Exception {
+        String first=item("5903","20261229131000 +0000","20261229134000 +0000","Полученная передача");
+        String last=item("5903","20261229134000 +0000","20261229150000 +0000","Оборванная передача");
+        byte[] prefix=("<tv>"+first+last.substring(0,last.length()-7)).getBytes(StandardCharsets.UTF_8);
+        for(String encoding:new String[]{"identity","gzip"}) {
+            byte[] transport=prefix;
+            if(encoding.equals("gzip")) {
+                byte[] compressed=gzip(prefix);
+                transport=Arrays.copyOf(compressed,compressed.length-8);
+            }
+            try {
+                LiveGuide.parseResponse(stalled(transport),encoding,5903,futureDeadline(),error->error instanceof SocketTimeoutException);
+                throw new AssertionError("A transport prefix was treated as a full response");
+            } catch(LiveGuide.PartialResponse received) {
+                assert received.rows.size()==1;
+                assert received.rows.get(0).title.equals("Полученная передача");
+            }
+        }
+        rejectsPartial(new ByteArrayInputStream(prefix),"identity",error->error instanceof SocketTimeoutException);
+        rejectsPartial(stalled(prefix),"identity",error->false);
+    }
+
+    private static void rejectsCorruptPartialData() throws Exception {
+        String body="<tv>"+item("5903","20261229131000 +0000","20261229150000 +0000","Передача");
+        rejectsPartial(stalled((body+"</other>").getBytes(StandardCharsets.UTF_8)),"identity",error->true);
+        rejectsPartial(stalled(("<!DOCTYPE tv>"+body).getBytes(StandardCharsets.UTF_8)),"identity",error->true);
+        byte[] prefix=(body+"<programme>").getBytes(StandardCharsets.UTF_8);
+        byte[] invalidUtf8=Arrays.copyOf(prefix,prefix.length+1);
+        invalidUtf8[prefix.length]=(byte)0xff;
+        rejectsPartial(stalled(invalidUtf8),"identity",error->true);
+        byte[] corrupt=gzip((body+"</tv>").getBytes(StandardCharsets.UTF_8));
+        corrupt[corrupt.length-8]^=1;
+        rejectsPartial(stalled(corrupt),"gzip",error->true);
+    }
+
+    private static void rejectsPartial(InputStream input,String encoding,LiveGuide.ReadDeadline deadline) throws Exception {
+        try {
+            LiveGuide.parseResponse(input,encoding,5903,futureDeadline(),deadline);
+            throw new AssertionError("Invalid transport accepted as a full response");
+        } catch(LiveGuide.PartialResponse invalid) {
+            throw new AssertionError("Invalid transport accepted as a partial response",invalid);
+        } catch(IOException expected) { }
+    }
+
+    private static void publishesPartialThenKeepsTheRicherAnswer() throws Exception {
+        AtomicInteger attempts=new AtomicInteger();
+        AtomicLong now=new AtomicLong(1798549860000L);
+        LinkedBlockingQueue<Boolean> changes=new LinkedBlockingQueue<>();
+        LiveGuide.DailyCache retained=new LiveGuide.DailyCache();
+        String current=item("5903","20261229131000 +0000","20261229134000 +0000","Сейчас");
+        String next=item("5903","20261229134000 +0000","20261229141000 +0000","Далее");
+        String complete=item("5903","20261229131000 +0000","20261229141000 +0000","Полный ответ");
+        try(LiveGuide guide=new LiveGuide(Runnable::run,()->changes.add(true),now::get,(ch,day,timeout)->{
+            int attempt=attempts.incrementAndGet();
+            if(attempt==1)throw new LiveGuide.PartialResponse(LiveGuide.parse(xml(current+next),ch),100,new SocketTimeoutException());
+            throw new LiveGuide.PartialResponse(LiveGuide.parse(xml(current),ch),80,new SocketTimeoutException());
+        },retained)) {
+            guide.request("Россия 1 (+1)");
+            assert changes.poll(800,TimeUnit.MILLISECONDS)!=null;
+            assert attempts.get()==1;
+            assert guide.day("Россия 1 (+1)",now.get()).size()==2;
+            assert changes.poll(3,TimeUnit.SECONDS)!=null;
+            assert guide.day("Россия 1 (+1)",now.get()).size()==2;
+        }
+        try(LiveGuide reopened=new LiveGuide(Runnable::run,()->changes.add(true),now::get,(ch,day,timeout)->
+                LiveGuide.parse(xml(complete),ch),retained)) {
+            assert reopened.day("Россия 1 (+1)",now.get()).size()==2;
+            reopened.request("Россия 1 (+1)");
+            assert changes.poll(150,TimeUnit.MILLISECONDS)==null;
+            now.addAndGet(45_000L);
+            reopened.request("Россия 1 (+1)");
+            assert changes.poll(2,TimeUnit.SECONDS)!=null;
+            assert reopened.current("Россия 1 (+1)",now.get()).now.title.equals("Полный ответ");
+        }
+        try(LiveGuide reopened=new LiveGuide(Runnable::run,()->{},now::get,(ch,day,timeout)->{
+            throw new AssertionError("A full result should replace the provisional cache");
+        },retained)) {
+            assert reopened.day("Россия 1 (+1)",now.get()).size()==1;
+            assert reopened.current("Россия 1 (+1)",now.get()).now.title.equals("Полный ответ");
+        }
+    }
+
+    private static InputStream stalled(byte[] contents) {
+        return new InputStream() {
+            final ByteArrayInputStream data=new ByteArrayInputStream(contents);
+            @Override public int read() throws IOException {
+                int next=data.read();
+                if(next<0)throw new SocketTimeoutException("Response body deadline");
+                return next;
+            }
+            @Override public int read(byte[] buffer,int offset,int size) throws IOException {
+                if(size==0)return 0;
+                int count=data.read(buffer,offset,size);
+                if(count<0)throw new SocketTimeoutException("Response body deadline");
+                return count;
+            }
+        };
+    }
+
+    private static long futureDeadline(){return System.nanoTime()+TimeUnit.SECONDS.toNanos(2);}
 
     private static void selectsCurrentAndFutureAcrossGaps() throws IOException {
         List<LiveGuide.Programme> rows=LiveGuide.parse(xml(

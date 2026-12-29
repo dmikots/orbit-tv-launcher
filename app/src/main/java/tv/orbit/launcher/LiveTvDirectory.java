@@ -301,7 +301,12 @@ final class LiveTvDirectory extends FrameLayout {
         View anchor = runningRow;
         if (visibleStart != Long.MIN_VALUE) {
             for (int i = 0; i < entries.size(); i++) {
-                if (entries.get(i).startMillis == visibleStart) {
+                anchor = scheduleRows.getChildAt(i);
+                if (entries.get(i).startMillis >= visibleStart) break;
+            }
+        } else if (anchor == null) {
+            for (int i = 0; i < entries.size(); i++) {
+                if (entries.get(i).startMillis > now) {
                     anchor = scheduleRows.getChildAt(i);
                     break;
                 }

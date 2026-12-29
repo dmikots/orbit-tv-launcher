@@ -5,9 +5,12 @@ import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.StringReader;
+import java.net.SocketException;
 import java.net.URL;
 import java.net.SocketTimeoutException;
 import java.nio.ByteBuffer;
+import java.nio.CharBuffer;
+import java.nio.charset.CoderResult;
 import java.nio.charset.StandardCharsets;
 import java.text.ParsePosition;
 import java.text.SimpleDateFormat;
@@ -30,6 +33,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.Logger;
 import java.util.regex.Pattern;
 import java.util.zip.GZIPInputStream;
@@ -39,6 +43,7 @@ import javax.xml.parsers.SAXParserFactory;
 import org.xml.sax.Attributes;
 import org.xml.sax.InputSource;
 import org.xml.sax.SAXException;
+import org.xml.sax.SAXParseException;
 import org.xml.sax.XMLReader;
 import org.xml.sax.helpers.DefaultHandler;
 
@@ -61,9 +66,11 @@ final class LiveGuide implements AutoCloseable {
 
     interface Clock { long now(); }
     interface Fetcher { List<Programme> get(int channel,String utcDate,int timeoutMillis) throws IOException; }
+    interface ReadDeadline { boolean reached(IOException failure); }
 
     static final class DailyCache {
         private final Map<Key,List<Programme>> completed=new HashMap<>();
+        private final Map<Key,List<Programme>> provisional=new HashMap<>();
         private final Map<Key,Failure> retries=new HashMap<>();
     }
 
@@ -87,6 +94,7 @@ final class LiveGuide implements AutoCloseable {
     private final Fetcher fetcher;
     private final DailyCache retained;
     private final Map<Key,List<Programme>> cache=new HashMap<>();
+    private final Map<Key,List<Programme>> provisional=new HashMap<>();
     private final Map<Key,List<Programme>> timelines=new HashMap<>();
     private final Map<Key,Failure> retries=new HashMap<>();
     private final Set<Key> pending=new HashSet<>();
@@ -109,8 +117,10 @@ final class LiveGuide implements AutoCloseable {
         synchronized(retained){
             long day=utcDay(clock.now());
             prune(retained.completed.keySet(),day);
+            prune(retained.provisional.keySet(),day);
             prune(retained.retries.keySet(),day);
             cache.putAll(retained.completed);
+            provisional.putAll(retained.provisional);
             retries.putAll(retained.retries);
         }
     }
@@ -187,8 +197,14 @@ final class LiveGuide implements AutoCloseable {
         if(existing!=null)return existing;
         TreeMap<Long,Programme> rows=new TreeMap<>();
         for(long published=day-DAY;published<=day+DAY;published+=DAY){
-            List<Programme> programmes=cache.get(new Key(channel,published));
-            if(programmes!=null)for(Programme row:programmes)rows.put(row.startMillis,row);
+            Key key=new Key(channel,published);
+            List<Programme> complete=cache.get(key);
+            if(complete!=null)for(Programme row:complete)rows.put(row.startMillis,row);
+            else {
+                List<Programme> partial=provisional.get(key);
+                if(partial!=null)for(Programme row:partial)
+                    if(!rows.containsKey(row.startMillis))rows.put(row.startMillis,row);
+            }
         }
         List<Programme> combined=new ArrayList<>(rows.values());
         timelines.put(view,combined);
@@ -221,6 +237,7 @@ final class LiveGuide implements AutoCloseable {
     private void load(Key key,boolean repeated){
         long started=System.nanoTime();
         List<Programme> rows=null;
+        PartialResponse partial=null;
         int status=0;
         String error="EmptySchedule";
         String transport="";
@@ -229,6 +246,9 @@ final class LiveGuide implements AutoCloseable {
             date.setTimeZone(UTC);
             rows=fetcher.get(key.channel,date.format(new Date(key.day)),repeated?RETRY_TIMEOUT_MS:FIRST_TIMEOUT_MS);
             status=HttpsURLConnection.HTTP_OK;
+        } catch(PartialResponse received) {
+            status=HttpsURLConnection.HTTP_OK;
+            partial=received;
         } catch(FetchFailure unavailable) {
             status=unavailable.status;
             transport=" stage="+unavailable.stage+" wire_bytes="+unavailable.wireBytes;
@@ -240,8 +260,9 @@ final class LiveGuide implements AutoCloseable {
         boolean failed=rows==null || rows.isEmpty();
         long elapsed=TimeUnit.NANOSECONDS.toMillis(System.nanoTime()-started);
         String diagnostic="channel="+key.channel+" duration_ms="+elapsed+" status="+status+transport;
-        if(failed)LOG.warning(diagnostic+" error="+error);
-        else LOG.info(diagnostic);
+        if(partial!=null)LOG.info(diagnostic+" result=partial rows="+partial.rows.size()+" stage=body wire_bytes="+partial.wireBytes);
+        else if(failed)LOG.warning(diagnostic+" error="+error);
+        else LOG.info(diagnostic+" rows="+rows.size());
         synchronized(this) {
             if(closed)return;
             long now=clock.now(), today=utcDay(now);
@@ -249,29 +270,45 @@ final class LiveGuide implements AutoCloseable {
                 pending.remove(key);
                 return;
             }
+            boolean improved=false;
+            if(partial!=null) {
+                List<Programme> existing=provisional.get(key);
+                if(existing==null || partial.rows.size()>existing.size()) {
+                    provisional.put(key,partial.rows);
+                    synchronized(retained){
+                        if(!retained.completed.containsKey(key))retained.provisional.put(key,partial.rows);
+                        prune(retained.provisional.keySet(),today);
+                    }
+                    invalidateTimeline(key);
+                    improved=true;
+                }
+            }
             if(failed && !repeated && (status<400 || status==408 || status>=500)) {
                 worker.schedule(()->load(key,true),BACKOFF_MS,TimeUnit.MILLISECONDS);
-                if(key.day==today)requestBoundary(key,now);
-                return;
-            }
-            pending.remove(key);
-            if(failed) {
+                if(!improved){
+                    if(key.day==today)requestBoundary(key,now);
+                    return;
+                }
+            } else if(failed) {
+                pending.remove(key);
                 Failure previous=retries.get(key);
                 Failure failure=new Failure(now,previous==null?1:previous.rounds+1);
                 retries.put(key,failure);
                 synchronized(retained){retained.retries.put(key,failure);}
             } else {
+                pending.remove(key);
+                provisional.remove(key);
                 cache.put(key,rows);
                 retries.remove(key);
                 synchronized(retained){
                     retained.completed.put(key,rows);
+                    retained.provisional.remove(key);
                     retained.retries.remove(key);
                     prune(retained.completed.keySet(),today);
+                    prune(retained.provisional.keySet(),today);
                     prune(retained.retries.keySet(),today);
                 }
-                for(long affected=key.day-DAY;affected<=key.day+DAY;affected+=DAY)
-                    timelines.remove(new Key(key.channel,affected));
-                timeline(key.channel,today);
+                invalidateTimeline(key);
             }
             if(key.day==today)requestBoundary(key,now);
         }
@@ -281,8 +318,14 @@ final class LiveGuide implements AutoCloseable {
         });
     }
 
+    private void invalidateTimeline(Key key){
+        for(long affected=key.day-DAY;affected<=key.day+DAY;affected+=DAY)
+            timelines.remove(new Key(key.channel,affected));
+    }
+
     private void prune(long day){
         prune(cache.keySet(),day);
+        prune(provisional.keySet(),day);
         prune(timelines.keySet(),day);
         prune(retries.keySet(),day);
     }
@@ -301,6 +344,7 @@ final class LiveGuide implements AutoCloseable {
         pending.clear();
         retries.clear();
         cache.clear();
+        provisional.clear();
         timelines.clear();
     }
 
@@ -348,16 +392,22 @@ final class LiveGuide implements AutoCloseable {
         connection.setRequestProperty("Accept","application/xml, text/xml");
         connection.setRequestProperty("Accept-Encoding","gzip");
         connection.setRequestProperty("Connection","close");
-        ScheduledFuture<?> cancel=DEADLINES.schedule(connection::disconnect,
-            Math.max(0,stop-System.nanoTime()),TimeUnit.NANOSECONDS);
+        AtomicBoolean expired=new AtomicBoolean();
+        ScheduledFuture<?> cancel=DEADLINES.schedule(()->{
+            expired.set(true);
+            connection.disconnect();
+        },Math.max(0,stop-System.nanoTime()),TimeUnit.NANOSECONDS);
         int status=0;
         ResponseBody body=null;
         try {
             status=connection.getResponseCode();
             if(status==HttpsURLConnection.HTTP_OK) {
                 body=new ResponseBody(connection.getInputStream());
-                return parseResponse(body,connection.getContentEncoding(),channel,stop);
+                return parseResponse(body,connection.getContentEncoding(),channel,stop,error->
+                    error instanceof SocketTimeoutException?System.nanoTime()-stop>=0:expired.get());
             }
+        } catch(PartialResponse partial) {
+            throw partial;
         } catch(IOException unavailable) {
             int wireBytes=body==null?0:body.bytes;
             String stage=status!=HttpsURLConnection.HTTP_OK?"headers":wireBytes==0?"body_start":"body";
@@ -389,6 +439,16 @@ final class LiveGuide implements AutoCloseable {
         }
     }
 
+    static final class PartialResponse extends IOException {
+        final List<Programme> rows;
+        final int wireBytes;
+        PartialResponse(List<Programme> rows,int wireBytes,IOException deadline){
+            super("EPG read stopped at the network deadline",deadline);
+            this.rows=rows;
+            this.wireBytes=wireBytes;
+        }
+    }
+
     private static final class ResponseBody extends FilterInputStream {
         int bytes;
         ResponseBody(InputStream input){super(input);}
@@ -412,57 +472,117 @@ final class LiveGuide implements AutoCloseable {
     }
 
     static List<Programme> parse(InputStream input,int channel) throws IOException {
-        return parse(input,channel,System.nanoTime()+TimeUnit.MILLISECONDS.toNanos(RETRY_TIMEOUT_MS));
+        return readXml(input,channel,System.nanoTime()+TimeUnit.MILLISECONDS.toNanos(RETRY_TIMEOUT_MS),true,error->false);
     }
 
     static List<Programme> parseResponse(InputStream input,String encoding,int channel,long stop) throws IOException {
-        InputStream decoded=input;
+        return parseResponse(input,encoding,channel,stop,error->false);
+    }
+
+    static List<Programme> parseResponse(InputStream input,String encoding,int channel,long stop,ReadDeadline deadline) throws IOException {
+        ResponseBody wire=input instanceof ResponseBody?(ResponseBody)input:new ResponseBody(input);
+        InputStream decoded=wire;
         try {
-            if("gzip".equalsIgnoreCase(encoding))decoded=new GZIPInputStream(input);
+            boolean gzip="gzip".equalsIgnoreCase(encoding);
+            if(gzip)decoded=new GZIPInputStream(wire);
             else if(encoding!=null && !encoding.isEmpty() && !"identity".equalsIgnoreCase(encoding))
                 throw new IOException("Unsupported EPG content encoding");
-            return parse(decoded,channel,stop);
+            try {
+                // A full gzip response must pass the inflater's trailer and checksum validation.
+                return readXml(decoded,channel,stop,!gzip,deadline);
+            } catch(PartialResponse partial) {
+                throw new PartialResponse(partial.rows,wire.bytes,(IOException)partial.getCause());
+            }
         } finally {
             try { decoded.close(); } catch(IOException ignored) { }
         }
     }
 
-    private static List<Programme> parse(InputStream input,int channel,long stop) throws IOException {
+    private static List<Programme> readXml(InputStream input,int channel,long stop,boolean stopAtRoot,
+            ReadDeadline deadline) throws IOException {
         ByteArrayOutputStream data=new ByteArrayOutputStream();
         byte[] buffer=new byte[4096];
         int end=0;
-        for(int count;(count=input.read(buffer))!=-1;){
+        while(true){
+            int count;
+            try {
+                count=input.read(buffer);
+            } catch(SocketException | SocketTimeoutException interrupted) {
+                if(data.size()==0 || Thread.currentThread().isInterrupted() || !deadline.reached(interrupted))throw interrupted;
+                List<Programme> rows=parseXml(data.toByteArray(),channel,true);
+                if(rows.isEmpty())throw interrupted;
+                throw new PartialResponse(rows,0,interrupted);
+            }
+            if(count==-1)break;
             if(System.nanoTime()-stop>=0 || Thread.currentThread().isInterrupted())
                 throw new SocketTimeoutException("EPG response deadline exceeded");
             if(data.size()+count>MAX_BYTES)throw new IOException("EPG XML exceeded byte limit");
             data.write(buffer,0,count);
-            // Some connections deliver the XML but stall waiting for the HTTP terminator.
-            for(int i=0;i<count;i++){
-                byte value=buffer[i];
-                if(end==XMLTV_END.length() && (value==' ' || value=='\r' || value=='\n' || value=='\t'))continue;
-                if(end==XMLTV_END.length())end=0;
-                end=value==XMLTV_END.charAt(end)?end+1:value=='<'?1:0;
+            if(stopAtRoot){
+                // A plain response may deliver the complete XML before its HTTP terminator.
+                for(int i=0;i<count;i++){
+                    byte value=buffer[i];
+                    if(end==XMLTV_END.length() && (value==' ' || value=='\r' || value=='\n' || value=='\t'))continue;
+                    if(end==XMLTV_END.length())end=0;
+                    end=value==XMLTV_END.charAt(end)?end+1:value=='<'?1:0;
+                }
+                if(end==XMLTV_END.length())break;
             }
-            if(end==XMLTV_END.length())break;
         }
-        String text=StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(data.toByteArray())).toString();
+        return parseXml(data.toByteArray(),channel,false);
+    }
+
+    private static List<Programme> parseXml(byte[] bytes,int channel,boolean partial) throws IOException {
+        ByteBuffer encoded=ByteBuffer.wrap(bytes);
+        String text;
+        if(partial){
+            CharBuffer decoded=CharBuffer.allocate(bytes.length);
+            CoderResult result=StandardCharsets.UTF_8.newDecoder().decode(encoded,decoded,false);
+            if(result.isError())result.throwException();
+            decoded.flip();
+            text=decoded.toString();
+        } else text=StandardCharsets.UTF_8.newDecoder().decode(encoded).toString();
         if(text.startsWith("\ufeff"))text=text.substring(1);
         // XML declarations are case-sensitive. Scan the UTF-8 text before any parser sees it.
         if(text.contains("<!DOCTYPE") || text.contains("<!ENTITY"))throw new IOException("XMLTV DTDs are disabled");
+        GuideHandler handler=new GuideHandler(channel);
         try {
             SAXParserFactory factory=SAXParserFactory.newInstance();
             factory.setNamespaceAware(false);
             XMLReader reader=factory.newSAXParser().getXMLReader();
-            GuideHandler handler=new GuideHandler(channel);
             reader.setEntityResolver((publicId,systemId)->{throw new SAXException("XMLTV external entities are disabled");});
             reader.setContentHandler(handler);
             reader.setErrorHandler(handler);
-            reader.parse(new InputSource(new StringReader(text)));
-            return Collections.unmodifiableList(new ArrayList<>(handler.programmes.values()));
-        } catch(ParserConfigurationException | SAXException invalid) {
+            reader.parse(new InputSource(partial?new XmlPrefix(text):new StringReader(text)));
+        } catch(XmlPrefixEnd end) {
+            if(!partial)throw end;
+        } catch(SAXException invalid) {
+            if(!partial || !(invalid.getException() instanceof XmlPrefixEnd))
+                throw new IOException("Invalid XMLTV response",invalid);
+        } catch(ParserConfigurationException invalid) {
             throw new IOException("Invalid XMLTV response",invalid);
         }
+        return Collections.unmodifiableList(new ArrayList<>(handler.programmes.values()));
     }
+
+    private static final class XmlPrefix extends StringReader {
+        XmlPrefix(String text){super(text);}
+
+        @Override public int read() throws IOException {
+            int received=super.read();
+            if(received<0)throw new XmlPrefixEnd();
+            return received;
+        }
+
+        @Override public int read(char[] buffer,int offset,int size) throws IOException {
+            if(size==0)return 0;
+            int received=super.read(buffer,offset,size);
+            if(received<0)throw new XmlPrefixEnd();
+            return received;
+        }
+    }
+
+    private static final class XmlPrefixEnd extends IOException { }
 
     private static final class GuideHandler extends DefaultHandler {
         final TreeMap<Long,Programme> programmes=new TreeMap<>();
@@ -479,6 +599,8 @@ final class LiveGuide implements AutoCloseable {
             timestamp.setTimeZone(UTC);
             timestamp.setLenient(false);
         }
+
+        @Override public void error(SAXParseException invalid) throws SAXException { throw invalid; }
 
         @Override public void startElement(String uri,String local,String name,Attributes attributes) throws SAXException {
             depth++;
