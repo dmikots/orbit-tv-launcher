@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Форма идей Orbit / Orbit feedback form
+    url: https://forms.yandex.ru/u/6b32ff321f1eb51fc2de910f/
+    about: Отправьте идею через публичную форму проекта.
+  - name: Сообщение об уязвимости / Security report
+    url: https://github.com/dmikots/orbit-tv-launcher/security/policy
+    about: Прочитайте правила конфиденциального сообщения.

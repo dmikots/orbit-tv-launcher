@@ -1,0 +1,7 @@
+<svg width="512" height="512" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+<defs><linearGradient id="sky" x2="1" y2="1"><stop stop-color="#34317d"/><stop offset="1" stop-color="#0d1026"/></linearGradient><linearGradient id="arc"><stop stop-color="#77ffef"/><stop offset="1" stop-color="#8b9bff"/></linearGradient></defs>
+<rect width="512" height="512" rx="110" fill="url(#sky)"/>
+<ellipse cx="256" cy="256" rx="200" ry="118" transform="rotate(-32 256 256)" fill="none" stroke="url(#arc)" stroke-width="29"/>
+<circle cx="372" cy="126" r="31" fill="#ecffff"/>
+<path d="M213 186 Q213 173 227 181 L336 247 Q350 256 336 265 L227 331 Q213 339 213 326Z" fill="#fff"/>
+</svg>

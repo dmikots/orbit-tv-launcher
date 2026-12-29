@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wallpaper_landscape_path" translatable="false">wallpaper/tuscany.jpg</string>
+    <string name="wallpaper_orbit_path" translatable="false">wallpaper/saturn.jpg</string>
+    <string name="wallpaper_planet_path" translatable="false">wallpaper/mars.jpg</string>
+    <string name="wallpaper_planet_title">Марс</string>
+</resources>

@@ -1,0 +1,15 @@
+name: Идея / Feature request
+description: Предложите функцию или улучшение Orbit TV Launcher.
+title: '[Idea] '
+body:
+  - type: textarea
+    id: scenario
+    attributes:
+      label: Что вы хотите сделать на телевизоре?
+      description: Опишите ситуацию, где текущего поведения не хватает.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Как должен выглядеть результат?

@@ -1,0 +1,72 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-feature android:name="android.software.leanback" android:required="false" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="com.android.providers.tv.permission.READ_EPG_DATA" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+
+    <queries>
+        <intent><action android:name="android.intent.action.DELETE"/><data android:scheme="package"/></intent>
+        <intent><action android:name="android.settings.HOME_SETTINGS"/></intent>
+        <intent><action android:name="android.intent.action.OPEN_DOCUMENT"/><data android:mimeType="image/*"/></intent>
+        <intent><action android:name="android.intent.action.GET_CONTENT"/><data android:mimeType="image/*"/></intent>
+        <intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.HOME"/></intent>
+        <provider android:authorities="android.media.tv" />
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="https" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="content" android:host="android.media.tv" />
+        </intent>
+        <intent>
+            <action android:name="com.android.tv.action.VIEW_INPUTS" />
+        </intent>
+        <package android:name="com.mediatek.wwtv.tvcenter" />
+        <package android:name="com.google.android.tv" />
+        <package android:name="ru.kinopoisk.tv" />
+        <package android:name="ru.rt.video.app.tv" />
+        <package android:name="ru.mts.mtstv" />
+        <package android:name="ru.start.androidmobile" />
+        <package android:name="ru.ivi.client" />
+        <package android:name="ru.more.play" />
+        <package android:name="tv.okko.androidtv" />
+        <package android:name="ru.start.androidtv" />
+        <package android:name="ru.rutube.app" />
+        <package android:name="ru.rutube.app.tv" />
+        <package android:name="rtb.mobile.android" />
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="rutube" />
+        </intent>
+    </queries>
+
+    <application android:label="Orbit TV Launcher" android:theme="@style/OrbitTheme"
+        android:icon="@drawable/orbit" android:banner="@drawable/banner"
+        android:allowBackup="false" android:usesCleartextTraffic="false"
+        android:enableOnBackInvokedCallback="false">
+        <receiver android:name="tv.orbit.launcher.TimerClock$Receiver" android:exported="false" />
+        <activity android:name="tv.orbit.launcher.LiveTvActivity"
+            android:exported="false" android:screenOrientation="landscape" />
+        <activity android:name="tv.orbit.launcher.MainActivity"
+            android:exported="true" android:launchMode="singleTask"
+            android:screenOrientation="landscape">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

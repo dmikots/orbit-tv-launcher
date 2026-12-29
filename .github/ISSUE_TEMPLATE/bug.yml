@@ -1,0 +1,22 @@
+name: Ошибка / Bug report
+description: Опишите воспроизводимую ошибку Android TV или Google TV.
+title: '[Bug] '
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Версия Orbit и версия Android
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Шаги, ожидаемое и фактическое поведение
+      description: Укажите режим запуска, раскладку и последовательность действий с пульта.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Дополнительные сведения
+      description: Перед загрузкой снимков или журналов удалите личные данные и токены.

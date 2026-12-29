@@ -1,0 +1,57 @@
+plugins {
+    id 'com.android.application' version '8.10.1'
+}
+
+android {
+    namespace 'tv.orbit.launcher'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'tv.orbit.launcher'
+        minSdk 23
+        targetSdk 35
+        versionCode 3
+        versionName '1.0.0-rc1'
+    }
+    buildFeatures {
+        buildConfig true
+    }
+    flavorDimensions += 'entryPoint'
+    productFlavors {
+        preview {
+            dimension 'entryPoint'
+            applicationIdSuffix '.preview'
+            buildConfigField 'boolean', 'ORBIT_HOME', 'false'
+        }
+        home {
+            dimension 'entryPoint'
+            buildConfigField 'boolean', 'ORBIT_HOME', 'true'
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+    androidResources {
+        noCompress += 'mp4'
+    }
+}
+
+dependencies {
+    implementation files('../libs/core-3.5.3.jar')
+}
+
+// The model tests are plain Java assertions. They do not need an emulator or device.
+tasks.register('verifyModel', JavaExec) {
+    group = 'verification'
+    description = 'Runs the Android-independent model tests with JVM assertions enabled.'
+    dependsOn('compilePreviewDebugJavaWithJavac', 'compilePreviewDebugUnitTestJavaWithJavac')
+    classpath = files(
+        tasks.named('compilePreviewDebugJavaWithJavac', JavaCompile).flatMap { it.destinationDirectory },
+        tasks.named('compilePreviewDebugUnitTestJavaWithJavac', JavaCompile).flatMap { it.destinationDirectory },
+        configurations.named('previewDebugRuntimeClasspath'),
+        android.bootClasspath
+    )
+    mainClass = 'tv.orbit.launcher.PublicModelTests'
+    enableAssertions = true
+}

@@ -1,0 +1,275 @@
+package tv.orbit.launcher;
+
+import android.content.Intent;
+import android.content.pm.ResolveInfo;
+import android.provider.Settings;
+import java.util.*;
+import tv.orbit.launcher.MainActivity.Page;
+
+final class Personalize {
+    private static final String HOME_DIM="Затемнение главной";
+    static final String APP_CELLS="Фон приложений", CHANNEL_CELLS="Фон телеканалов";
+    private final Editor e;
+    private final MainActivity a;
+    private final Layout l;
+    Personalize(Editor editor) { e=editor; a=e.a; l=e.draft; }
+    interface Pick { void set(int index); }
+    private void choice(Page page,String title,String[] names,int current,Pick pick) {
+        choice(page,title,names,current,pick,null,null);
+    }
+    private void choice(Page page,String title,String[] names,int current,Pick pick,CellAppearance.Kind cells,int[] cellLevels) {
+        boolean wallpaper=title.equals("Обои");
+        boolean motion=title.equals("Движение");
+        String displayedValue=cells!=null && current==0?names[current].substring(names[current].lastIndexOf(' ')+1):names[current];
+        page.add(title+"   ·   "+displayedValue,()->{
+            Page options=new Page(title,"",p->{
+                if(wallpaper) {
+                    p.hint=wallpaperHint();
+                } else if(title.equals(HOME_DIM)) {
+                    p.hint="Меняет фон под плитками и текстом главной. Заставка сохраняет свою яркость.";
+                } else if(motion && !LoopScenes.isVideo(l.wallpaper)) {
+                    p.hint=l.mode==1?"В сетке обычные обои остаются неподвижными."
+                        :"Движение обычных обоев видно на главной после паузы.";
+                } else if(title.equals("Автозапуск")) {
+                    p.hint=p.position==0
+                        ?"Заставку можно будет запустить вручную. ОК подтверждает выбор."
+                        :"Заставка появится после паузы на главной Orbit. ОК подтверждает выбор.";
+                } else if(cells!=null) {
+                    p.hint="ОК сохраняет выбор. Назад отменяет предпросмотр.";
+                } else {
+                    p.hint="Стрелки меняют пример справа. ОК подтверждает выбор.";
+                }
+                for(int i=0;i<names.length;i++){
+                    int option=i;
+                    p.add(e.check(option==current)+names[i],()->{pick.set(option);a.pop();});
+                }
+            });
+            options.preview=true;
+            options.previewChoice=true;
+            options.cellPreview=cells;
+            options.cellLevels=cellLevels;
+            options.wallpaperLoopPreview=wallpaper || (motion && LoopScenes.isVideo(l.wallpaper));
+            options.position=current;
+            options.step=(x,y)->{
+                int value=wallpaper?LoopScenes.pickerPosition(options.position,names.length-1,x,y)
+                    :Math.max(0,Math.min(names.length-1,options.position+x+y));
+                options.position=value;
+                pick.set(value);
+            };
+            options.cancel=()->{pick.set(current);a.pop();};
+            a.push(options);
+        });
+    }
+    private String wallpaperHint(){
+        String steps="←/→ — на пять пунктов. ОК — выбрать.";
+        if(!LoopScenes.isVideo(l.wallpaper))return steps;
+        String number="Видео "+LoopScenes.number(l.wallpaper)+" из "+LoopScenes.COUNT+". ";
+        if(LoopVideo.resource(a,LoopScenes.key(l.wallpaper))==0)
+            return number+"Ролик недоступен. "+steps;
+        if(!l.motion)return number+"Движение выключено. "+steps;
+        return number+steps;
+    }
+    private void toggle(Page p,String name,boolean enabled,Runnable change) {
+        p.add(e.check(enabled)+name,()->{change.run();a.draw();});
+    }
+    void appearance(){
+        e.show("Оформление","",p->{
+            p.add("Обои и движение",this::wall);
+            p.add("Плитки и подписи",this::tiles);
+            transparency(p,CellAppearance.Kind.APPS);
+            transparency(p,CellAppearance.Kind.CHANNELS);
+            p.add("Верхнее меню",()->Widgets.navigation(e));
+            p.add("Часы и погода",this::header);
+        });
+    }
+    private void transparency(Page page,CellAppearance.Kind kind) {
+        boolean apps=kind==CellAppearance.Kind.APPS;
+        int base=apps?(l.mode==1?CellAppearance.APP_GRID:CellAppearance.APP_SHELF):CellAppearance.CHANNEL;
+        int current=apps?l.appTransparency:l.channelTransparency;
+        int[] values=CellAppearance.OPTIONS;
+        if(current!=CellAppearance.DEFAULT && Arrays.binarySearch(values,current)<0) {
+            values=Arrays.copyOf(values,values.length+1);
+            values[values.length-1]=current;
+            Arrays.sort(values);
+        }
+        final int[] levels=values;
+        String[] names=new String[levels.length];
+        names[0]="По умолчанию   ·   "+CellAppearance.percent(base)+"%";
+        for(int i=1;i<levels.length;i++)names[i]=levels[i]+"%";
+        choice(page,apps?APP_CELLS:CHANNEL_CELLS,names,Arrays.binarySearch(levels,current),i->{
+            if(apps)l.appTransparency=levels[i];else l.channelTransparency=levels[i];
+        },kind,levels);
+    }
+    private void header() {
+        e.show("Часы и погода","",p->{
+            toggle(p,"Часы",l.clock,()->l.clock=!l.clock);
+            toggle(p,"Дата",l.date,()->l.date=!l.date);
+            p.add("Погода",this::weather);
+        });
+    }
+    private void weather(){
+        OrbitMetrics.report(a,OrbitMetrics.Event.WEATHER_SETTINGS_OPENED);
+        e.show("Погода","",p->{
+            WeatherReading reading=a.weather.current(l.weatherCity);
+            String status;
+            if(!l.weatherEnabled)status="Виджет скрыт.";
+            else if(reading!=null) {
+                status=l.weatherCity.name+" · "+reading.temperature();
+                if(!reading.type.label.isEmpty())status+=" · "+reading.type.label;
+                status+=".";
+            } else if(a.weather.loading(l.weatherCity))status="Загружаем погоду.";
+            else status="Погода пока недоступна.";
+            p.hint=status+" Данные Open-Meteo.";
+            toggle(p,"Показывать на главной",l.weatherEnabled,()->l.weatherEnabled=!l.weatherEnabled);
+            p.add("Город   ·   "+l.weatherCity.name,this::weatherCities);
+        });
+    }
+    private void weatherCities(){
+        e.show("Город для погоды","Выберите город из списка или найдите его по названию.",p->{
+            p.add("Найти город",this::weatherSearch);
+            if(!l.weatherCity.isPreset())
+                p.add(e.check(true)+l.weatherCity.label(),a::pop);
+            for(WeatherCity city:WeatherCity.PRESETS) p.add(e.check(city.sameLocation(l.weatherCity))
+                +city.name,()->{l.weatherCity=city;a.pop();});
+        });
+    }
+    private void weatherSearch(){
+        e.dialog=new OrbitNameDialog(a,"Название города","",query->{
+            if(e.draft!=l)return;
+            if(query.codePointCount(0,query.length())<2){
+                a.notice("Введите хотя бы две буквы названия.");
+                return;
+            }
+            cityResults(query);
+        });
+        OrbitNameDialog dialog=e.dialog;
+        dialog.dialog.setOnDismissListener(ignored->{if(e.dialog==dialog)e.dialog=null;});
+    }
+    private void cityResults(String query){
+        List<WeatherCity> results=new ArrayList<>();
+        Page page=e.show("Поиск города","Ищем «"+query+"» в Open-Meteo.",p->{
+            for(WeatherCity city:results)p.add(city.label(),()->{
+                l.weatherCity=city;
+                a.pages.pop();
+                a.pop();
+            });
+            p.add("Назад",a::pop);
+        });
+        a.weather.search(query,cities->{
+            if(e.draft!=l || !a.pages.contains(page))return;
+            if(cities==null)page.hint="Open-Meteo недоступен. Попробуйте позже или выберите город из списка.";
+            else if(cities.isEmpty())page.hint="По запросу «"+query+"» города не найдены.";
+            else {
+                results.addAll(cities);
+                page.hint="Выберите город. Рядом с названием указаны регион и страна.";
+            }
+            page.position=0;
+            a.draw();
+        });
+    }
+    private void wall(){
+        e.show("Обои и движение","Заставка открывается на главной Orbit.",p->{
+            p.wallpaperLoopPreview=p.position==0 || (p.position==1 && LoopScenes.isVideo(l.wallpaper));
+            List<String> backgrounds=new ArrayList<>(Arrays.asList("На закате","Орбита",a.getString(R.string.wallpaper_planet_title),"Тёмный","Моя фотография"));
+            for(int id=LoopScenes.FIRST;id<=LoopScenes.LAST;id++)backgrounds.add(LoopScenes.name(id));
+            boolean photo=!l.photo.isEmpty();
+            if(!photo)backgrounds.remove(4);
+            int current=!photo && l.wallpaper>=LoopScenes.FIRST?l.wallpaper-1:l.wallpaper;
+            choice(p,"Обои",backgrounds.toArray(new String[0]),current,v->l.wallpaper=!photo && v>=4?v+1:v);
+            if(LoopScenes.isVideo(l.wallpaper))
+                choice(p,"Движение",new String[]{"Выкл.","Вкл."},l.motion?1:0,v->l.motion=v==1);
+            else
+                choice(p,"Движение",new String[]{"Выкл.","Лёгкое","Плавное"},!l.motion?0:l.strongMotion?2:1,
+                    v->{l.motion=v!=0;l.strongMotion=v==2;});
+            choice(p,HOME_DIM,new String[]{"Лёгкое","Среднее","Сильное"},l.dim,v->l.dim=v);
+            choice(p,"Автозапуск",new String[]{"Выкл.","Через 1 мин","Через 3 мин","Через 5 мин","Через 10 мин"},
+                LoopScenes.idleIndex(l.screensaverMinutes),v->l.screensaverMinutes=LoopScenes.IDLE_MINUTES[v]);
+            p.add("Запустить заставку",()->WallpaperSaver.open(a,l));
+            if(PhotoPicker.available(a))p.add("Выбрать фотографию",()->PhotoPicker.open(a));
+            else p.add("Своя фотография",()->a.notice("На телевизоре нет приложения для выбора фотографий."));
+        });
+    }
+    private void tiles(){
+        e.show("Плитки и подписи","Размер отдельного ряда можно изменить в разделе «Ряды и источники».",p->{
+            choice(p,"Размер плиток",new String[]{"Мелкие","Обычные","Крупные"},l.size,v->l.size=v);
+            choice(p,"Углы",new String[]{"Прямые","Мягкие","Круглые"},l.shape,v->l.shape=v);
+            choice(p,"Интервал",new String[]{"Узкий","Средний","Широкий"},l.gap,v->l.gap=v);
+            choice(p,"Рамка",new String[]{"Белая","Мята","Небо","Янтарь","Сирень"},l.accent,v->l.accent=v);
+            toggle(p,"Подписи",l.labels,()->l.labels=!l.labels);
+            toggle(p,"Названия рядов",l.titles,()->l.titles=!l.titles);
+            toggle(p,"Крупный текст",l.largeText,()->l.largeText=!l.largeText);
+        });
+    }
+    static boolean defaultHome(MainActivity a) {
+        if(!Variant.HOME)return false;
+        try{
+            Intent home=new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
+            ResolveInfo target=a.getPackageManager().resolveActivity(home,0);
+            return target!=null && target.activityInfo!=null &&
+                a.getPackageName().equals(target.activityInfo.packageName);
+        }catch(RuntimeException ignored){return false;}
+    }
+    static Intent homeSettingsIntent(MainActivity a) {
+        if(!Variant.HOME)return null;
+        try {
+            Intent settings=new Intent(Settings.ACTION_HOME_SETTINGS);
+            return settings.resolveActivity(a.getPackageManager())!=null?settings:null;
+        } catch(RuntimeException ignored) {
+            return null;
+        }
+    }
+    void remote(){
+        e.show("Пульт и запуск","Цветные кнопки действуют на главной, если телевизор передаёт их приложению.",p->{
+            p.add("Кнопка Home",this::homeSettings);
+            p.add("Назначения кнопок",this::keys);
+            p.add("Стартовая плитка",this::startTile);
+            toggle(p,"Аэромышь",l.airMouse,()->l.airMouse=!l.airMouse);
+            toggle(p,"Запоминать фокус",l.restore,()->l.restore=!l.restore);
+            toggle(p,"Переход по кругу",l.wrap,()->l.wrap=!l.wrap);
+        });
+    }
+    static final String[] ACTIONS={"В начало","Все приложения","Поиск","Моё","Настройки","Входы","Где смотреть","Действия плитки"};
+    private void homeSettings(){
+        e.show("Кнопка Home","",p->{
+            boolean current=defaultHome(a);
+            p.hint=!Variant.HOME?"Для системной кнопки нужна сборка Orbit TV Home.":
+                current?"Home открывает Orbit. Для возврата к прежнему экрану выберите его в Android.":
+                "Сейчас Home не открывает Orbit. После изменения настроек проверьте кнопку Home.";
+            Intent settings=homeSettingsIntent(a);
+            if(settings!=null)
+                p.add("Выбрать экран в Android",()->{
+                    try{e.checkpoint();a.startActivity(settings);}
+                    catch(RuntimeException ignored){a.notice("Телевизор не разрешил открыть выбор экрана.");}
+                });
+            else if(Variant.HOME)p.hint+=" Меню выбора недоступно на этом ТВ.";
+            choice(p,"Повторный Home",ACTIONS,l.homeAction,v->l.homeAction=v);
+            p.add("Назад",a::pop);
+        });
+    }
+    private void keys(){
+        e.show("Назначения кнопок","На главной удержание ОК всегда открывает действия плитки.",p->{
+            String[] keys=ACTIONS.clone();keys[0]="Как обычно";
+            choice(p,"Меню",keys,l.menuAction,v->l.menuAction=v);
+            choice(p,"Красная",keys,l.redAction,v->l.redAction=v);
+            choice(p,"Зелёная",keys,l.greenAction,v->l.greenAction=v);
+            choice(p,"Жёлтая",keys,l.yellowAction,v->l.yellowAction=v);
+            choice(p,"Синяя",keys,l.blueAction,v->l.blueAction=v);
+        });
+    }
+    private void startTile(){
+        e.show("Стартовая плитка","При запуске выделится выбранная плитка. ОК откроет её.",p->{
+            Layout.Mode m=l.here();
+            p.add(e.check(m.start.isEmpty()&&!l.restore)+"Первая плитка",()->{m.start=m.startRow="";l.restore=false;a.pop();});
+            for(Home.Row row:a.home.build(l)) {
+                if(row.key.equals("top")||row.key.equals("footer"))continue;
+                for(String id:row.ids) {
+                    if(id.equals("edit"))continue;
+                    boolean on=!l.restore&&id.equals(m.start)&&row.key.equals(m.startRow);
+                    p.add(e.check(on)+a.home.label(m,id)+(row.name.isEmpty()?"":"   ·   "+row.name),()->{
+                        m.start=id;m.startRow=row.key;l.restore=false;a.pop();
+                    });
+                }
+            }
+        });
+    }
+}

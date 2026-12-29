@@ -1,0 +1,57 @@
+package tv.orbit.launcher;
+
+import java.util.Collection;
+import java.util.Iterator;
+import java.util.List;
+
+final class AppActionModel {
+    enum Deletion {
+        AVAILABLE(""), PROTECTED("Защищено Android"), RESTRICTED("Запрещено настройками"),
+        UNAVAILABLE("Нет экрана удаления");
+
+        final String note;
+        Deletion(String note){this.note=note;}
+    }
+
+    static Deletion deletion(boolean ownOrHome,boolean system,boolean restricted,boolean hasHandler) {
+        if(ownOrHome || system)return Deletion.PROTECTED;
+        if(restricted)return Deletion.RESTRICTED;
+        return hasHandler?Deletion.AVAILABLE:Deletion.UNAVAILABLE;
+    }
+
+    static int popupPosition(int position,int x,int y,int count) {
+        return neighbor(position+x,count);
+    }
+
+    static int neighbor(int oldColumn,int count) {
+        return Math.max(0,Math.min(oldColumn,count-1));
+    }
+
+    static boolean belongsToPackage(String id,String packageName) {
+        return id.startsWith(packageName+"/");
+    }
+
+    static void removePackage(Layout layout,String packageName) {
+        removeIds(layout.nav,packageName);
+        removeIds(layout.navNames.keySet(),packageName);
+        Iterator<String> styles=layout.styles.keySet().iterator();
+        while(styles.hasNext()) {
+            String key=styles.next();
+            if(belongsToPackage(key.substring(key.indexOf('|')+1),packageName))styles.remove();
+        }
+        for(Layout.Mode mode:layout.modes) {
+            removeIds(mode.pins,packageName);
+            removeIds(mode.names.keySet(),packageName);
+            for(List<String> group:mode.groups.values())removeIds(group,packageName);
+            for(int i=0;i<mode.slots.size();i++) {
+                if(belongsToPackage(mode.slots.get(i),packageName))mode.slots.set(i,"all");
+            }
+            if(belongsToPackage(mode.start,packageName))mode.start=mode.startRow="";
+        }
+    }
+
+    private static void removeIds(Collection<String> ids,String packageName) {
+        Iterator<String> entries=ids.iterator();
+        while(entries.hasNext())if(belongsToPackage(entries.next(),packageName))entries.remove();
+    }
+}
