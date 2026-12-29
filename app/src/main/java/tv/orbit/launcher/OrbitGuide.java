@@ -2,7 +2,7 @@ package tv.orbit.launcher;
 
 final class OrbitGuide {
     enum Step {
-        WELCOME("Orbit TV"), HOME("Кнопка Home"), PLAY_NEXT("Продолжить просмотр");
+        WELCOME("Добро пожаловать!"), HOME("Главный экран"), PLAY_NEXT("Продолжить просмотр");
 
         final String title;
         Step(String title) { this.title=title; }
@@ -46,21 +46,21 @@ final class OrbitGuide {
     }
 
     static String playNextDescription(PlayNext state) {
-        return state==PlayNext.HIDDEN
-            ?"Здесь можно показывать фильмы и сериалы, которые вы не досмотрели."
-            :"На главной появятся фильмы и сериалы, которые вы не досмотрели. Список передают приложения.";
+        return state==PlayNext.UNSUPPORTED
+            ?"На этой версии Android TV список недосмотренных фильмов и сериалов недоступен."
+            :"Показывать на главной фильмы и сериалы, которые вы не досмотрели?";
     }
 
     static String playNextHint(PlayNext state) {
-        switch(state) {
-            case UNSUPPORTED:return "Этот список недоступен на вашей версии Android TV.";
-            case HIDDEN:return "Ряд скрыт.";
-            case VISIBLE:return "Ряд включён.";
-            default:return "Пока список пуст.";
-        }
+        return state==PlayNext.UNSUPPORTED ? ""
+            : "Список обновляют приложения с поддержкой Play Next.";
     }
 
-    static String playNextAction(boolean enabled) {
-        return enabled?"Скрыть ряд":"Показывать ряд";
+    static int playNextFocus(PlayNext state) {
+        return state==PlayNext.HIDDEN ? 1 : 0;
+    }
+
+    static String playNextAction(boolean show) {
+        return show?"Показывать на главной":"Не показывать";
     }
 }

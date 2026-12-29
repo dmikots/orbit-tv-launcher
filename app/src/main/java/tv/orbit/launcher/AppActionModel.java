@@ -7,7 +7,7 @@ import java.util.List;
 final class AppActionModel {
     enum Deletion {
         AVAILABLE(""), PROTECTED("Защищено Android"), RESTRICTED("Запрещено настройками"),
-        UNAVAILABLE("Нет экрана удаления");
+        UNAVAILABLE("Удаление недоступно");
 
         final String note;
         Deletion(String note){this.note=note;}

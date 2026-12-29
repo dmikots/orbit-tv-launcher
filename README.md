@@ -1,38 +1,39 @@
-<p align="center"><img src="branding/orbit-id.svg" alt="Orbit TV Launcher" width="84"></p>
-
 # Orbit TV Launcher
 
-**Настраиваемый домашний экран для Android TV и Google TV.** Любимые приложения, входы телевизора и видеообои под рукой. Orbit бесплатен и не показывает рекламу.
+Orbit заменяет главный экран Android TV и Google TV. Расставьте приложения и входы HDMI в удобном порядке, выберите обои и добавьте погоду или часы. Все функции бесплатны. В Orbit нет рекламы и подписок.
 
-[![Лицензия MIT](https://img.shields.io/badge/license-MIT-7be8ce)](LICENSE) [![Предложить функцию](https://img.shields.io/badge/feature-request-365b8c)](https://github.com/dmikots/orbit-tv-launcher/issues/new?template=feature.yml) [![Tips](https://img.shields.io/badge/tips-CloudTips-ffbf68)](https://pay.cloudtips.ru/p/76e774c1)
+![Главный экран Orbit TV Launcher с приложениями и входами телевизора](media/home.png)
 
-Сейчас тестируем версию 1.0.0. Готовые сборки появятся в [Releases](https://github.com/dmikots/orbit-tv-launcher/releases).
+## Как начать
 
-![Домашний экран в мастере настройки Orbit TV Launcher](media/home.png)
+Orbit пока тестируется. Готовой версии для скачивания ещё нет.
 
-## Что можно сделать
+Если вы уже установили Orbit, выберите его в настройках главного экрана телевизора. Тогда при нажатии Home откроется Orbit. На некоторых моделях сменить главный экран нельзя.
 
-- Разложить приложения и входы по рядам или закрепить четыре крупные плитки.
-- Выбрать видеообои, своё фото или заставку с часами.
-- Посмотреть, что идёт сейчас и что будет дальше, если доступна программа передач.
-- Открыть официальный сайт вещателя из списка «Телеканалы» на телевизоре или по QR-коду на телефоне.
-- Вернуться к просмотру, когда телевизор передаёт Orbit доступную запись «Продолжить просмотр».
-- Поставить таймер и настроить часы и погоду. Данные предоставляет [Open-Meteo](https://open-meteo.com/).
+## Как пользоваться
 
-## Установка и пульт
+- Выберите приложение стрелками и нажмите **ОК**, чтобы запустить его.
+- Удерживайте **ОК** на плитке, чтобы переместить приложение или удалить его, если телевизор это разрешает.
+- Откройте настройки в правом верхнем углу, чтобы сменить обои, настроить прозрачность плиток или снова пройти знакомство с Orbit.
+- Нажмите **Назад**, чтобы вернуться на предыдущий экран.
 
-Установите сборку **Preview** из [Releases](https://github.com/dmikots/orbit-tv-launcher/releases), чтобы открыть Orbit из списка приложений. Чтобы выбрать Orbit домашним экраном, установите вариант **Home** и выберите его в настройках телевизора, если такой выбор доступен.
+## Телеканалы
 
-Стрелки перемещают фокус, **ОК** открывает выбранную плитку, **Назад** возвращает на предыдущий экран. Удерживайте **ОК** на плитке или вкладке, чтобы открыть меню и изменить её положение или скрыть с главного экрана. Настройки открываются кнопкой справа вверху.
+Если доступно расписание, на карточке видно, что идёт сейчас и что будет дальше. **Вверх** открывает программу на день. Подпись на карточке подскажет, что откроется по **ОК**. «Сайт вещателя» откроет страницу канала на телевизоре, «Программа» — расписание в Orbit.
 
-В «Телеканалах» выберите канал стрелками **Влево** и **Вправо**. Нажмите **Вверх** для программы на день или **ОК**, чтобы открыть сайт вещателя или показать его QR-код.
+<p>
+  <img src="media/channels.png" alt="Карточки телеканалов в Orbit" width="49%">
+  <img src="media/guide.png" alt="Программа передач на день" width="49%">
+</p>
 
-![Телеканалы в Orbit TV Launcher](media/channels.png)
+*На снимках программа канала «Культура» за 29 декабря 2026 года.*
 
-![Программа на день](media/guide.png)
+## Идеи и поддержка
 
-Предложить функцию или сообщить об ошибке можно в [Issues](https://github.com/dmikots/orbit-tv-launcher/issues), через [форму идей](https://forms.yandex.ru/u/6b32ff321f1eb51fc2de910f/) или по [почте проекта](mailto:orbitlauncher@agentmail.to). [Поддержать разработку](https://pay.cloudtips.ru/p/76e774c1) можно добровольно.
+[![Лицензия MIT](https://img.shields.io/badge/license-MIT-7be8ce)](LICENSE) [![Предложить идею](https://img.shields.io/badge/%D0%98%D0%B4%D0%B5%D0%B8-365b8c)](https://github.com/dmikots/orbit-tv-launcher/issues/new?template=feature.yml) [![Чаевые](https://img.shields.io/badge/%D0%A7%D0%B0%D0%B5%D0%B2%D1%8B%D0%B5-ffbf68)](https://pay.cloudtips.ru/p/76e774c1)
+
+[Сообщить об ошибке](https://github.com/dmikots/orbit-tv-launcher/issues/new?template=bug.yml) · [Написать без GitHub](https://forms.yandex.ru/u/6b32ff321f1eb51fc2de910f/) · [orbitlauncher@agentmail.to](mailto:orbitlauncher@agentmail.to)
 
 ## English
 
-Orbit is a free, ad-free home screen for Android TV and Google TV. Arrange apps and inputs, set a video wallpaper, and browse TV listings and broadcaster sites. Install **Preview** to try Orbit as an app, or choose **Home** if your TV supports selecting a launcher. For requests and bug reports, use [Issues](https://github.com/dmikots/orbit-tv-launcher/issues).
+Orbit is a free home screen for Android TV and Google TV. Arrange apps and TV inputs, set a wallpaper, and use your remote to move between shortcuts. Orbit has no ads or subscriptions.

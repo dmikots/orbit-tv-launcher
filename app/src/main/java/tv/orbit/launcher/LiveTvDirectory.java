@@ -38,7 +38,7 @@ import java.util.regex.Pattern;
 /** Three channel cards and a separate, read-only day guide. The activity owns playback. */
 final class LiveTvDirectory extends FrameLayout {
     interface OpenChannel { void accept(int index); }
-    interface WebsiteLabel { String forUrl(String website); }
+    interface WebsiteAvailability { boolean canOpen(String website); }
 
     private static final int LIGHT = CellAppearance.CHANNEL_TEXT;
     private static final int MUTED = CellAppearance.CHANNEL_NOTE;
@@ -51,7 +51,8 @@ final class LiveTvDirectory extends FrameLayout {
     private final LiveGuide guide;
     private final float scale, readable;
     private final int transparency;
-    private final WebsiteLabel websiteLabel;
+    private final WebsiteAvailability websites;
+    private final Runnable clearWebsiteCache;
     private final OpenChannel openChannel;
     private final List<Card> cards = new ArrayList<>();
     private final Set<String> pendingImages = new HashSet<>();
@@ -71,14 +72,16 @@ final class LiveTvDirectory extends FrameLayout {
     private boolean showingSchedule, scheduleMoved, closed, selecting;
 
     LiveTvDirectory(Context context, List<LiveChannels.Channel> channels, LiveGuide guide,
-            float scale, float readable, int transparency, WebsiteLabel websiteLabel, OpenChannel openChannel, Runnable exit) {
+            float scale, float readable, int transparency, WebsiteAvailability websites,
+            Runnable clearWebsiteCache, OpenChannel openChannel, Runnable exit) {
         super(context);
         this.channels = channels;
         this.guide = guide;
         this.scale = scale;
         this.readable = readable;
         this.transparency = transparency;
-        this.websiteLabel = websiteLabel;
+        this.websites = websites;
+        this.clearWebsiteCache = clearWebsiteCache;
         this.openChannel = openChannel;
         setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
             new int[]{CellAppearance.CHANNEL_TOP, CellAppearance.CHANNEL_CENTER, CellAppearance.CHANNEL_BOTTOM}));
@@ -110,7 +113,7 @@ final class LiveTvDirectory extends FrameLayout {
             shelf.addView(card, box);
         }
         if (cards.isEmpty()) {
-            TextView empty = label("Сейчас нет доступных телеканалов", 25, LIGHT, true);
+            TextView empty = label("Нет доступных каналов", 25, LIGHT, true);
             empty.setPadding(px(22), px(22), px(22), px(22));
             empty.setBackground(shape(CellAppearance.CHANNEL, 0xff304154, 12, 1));
             shelf.addView(empty, new LinearLayout.LayoutParams(-1, -2));
@@ -174,6 +177,7 @@ final class LiveTvDirectory extends FrameLayout {
             selecting = false;
         }
         position.setText((selected + 1) + " из " + channels.size());
+        updateProgrammeButton();
         updateFrames();
         refresh();
     }
@@ -225,6 +229,7 @@ final class LiveTvDirectory extends FrameLayout {
         showingSchedule = false;
         schedule.setVisibility(GONE);
         browser.setVisibility(VISIBLE);
+        clearWebsiteCache.run();
         select(selected, true);
     }
 
@@ -251,6 +256,21 @@ final class LiveTvDirectory extends FrameLayout {
 
     void refreshWebsiteLabels() {
         for (Card card : cards) if (card.index >= 0) card.updateWebsiteLabel(channels.get(card.index));
+        updateProgrammeButton();
+        updateFrames();
+    }
+
+    private void updateProgrammeButton() {
+        for (Card card : cards) if (card.index == selected) {
+            boolean refocus = card.programmeOnly && programme.hasFocus();
+            programme.setVisibility(card.programmeOnly ? GONE : VISIBLE);
+            if (refocus && !showingSchedule) card.requestFocus();
+            return;
+        }
+    }
+
+    private String emptyScheduleText(String channel, long now) {
+        return guide.loading(channel, now, time.getTimeZone()) ? "Загружаем программу…" : "Программа передач пока недоступна";
     }
 
     private void updateSchedule(long now) {
@@ -260,6 +280,10 @@ final class LiveTvDirectory extends FrameLayout {
         List<LiveGuide.Programme> entries = guide.day(title, now, time.getTimeZone());
         boolean changedChannel = !title.equals(displayedChannel);
         if (!changedChannel && entries.equals(displayedSchedule)) {
+            if (entries.isEmpty()) {
+                ((TextView) scheduleRows.getChildAt(0)).setText(emptyScheduleText(title, now));
+                return;
+            }
             updateRunning(now, entries);
             return;
         }
@@ -274,7 +298,7 @@ final class LiveTvDirectory extends FrameLayout {
         scheduleRows.removeAllViews();
         runningRow = null;
         if (entries.isEmpty()) {
-            TextView empty = label("Пока нет программы передач", 23, LIGHT, false);
+            TextView empty = label(emptyScheduleText(title, now), 23, LIGHT, false);
             empty.setPadding(px(17), px(18), 0, 0);
             scheduleRows.addView(empty);
         }
@@ -441,6 +465,7 @@ final class LiveTvDirectory extends FrameLayout {
         final LinearLayout nextPanel;
         int index = -1;
         String artKey;
+        boolean programmeOnly;
 
         Card() {
             super(LiveTvDirectory.this.getContext());
@@ -530,8 +555,9 @@ final class LiveTvDirectory extends FrameLayout {
         }
 
         void updateWebsiteLabel(LiveChannels.Channel channel) {
-            externalMark.setVisibility(channel.website != null ? VISIBLE : GONE);
-            if (channel.website != null) externalMark.setText(websiteLabel.forUrl(channel.website));
+            boolean hasWebsite = channel.website != null;
+            programmeOnly = hasWebsite && !websites.canOpen(channel.website);
+            externalMark.setText(!hasWebsite ? "Смотреть" : programmeOnly ? "Программа" : "Сайт вещателя ↗");
         }
 
         void update(LiveChannels.Channel channel, LiveGuide.NowNext items, long nowMillis) {
@@ -557,7 +583,8 @@ final class LiveTvDirectory extends FrameLayout {
                 nextTitle.setText(displayTitle(next.title));
                 summary += ". Далее " + displayTitle(next.title);
             }
-            String action = channel.website == null ? "Открыть эфир" : externalMark.getText().toString();
+            String action = channel.website == null ? "Открыть эфир"
+                : programmeOnly ? "Открыть программу передач" : "Открыть сайт вещателя";
             setContentDescription(summary + ". " + action);
         }
     }

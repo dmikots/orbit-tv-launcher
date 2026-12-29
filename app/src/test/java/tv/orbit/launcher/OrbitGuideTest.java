@@ -26,13 +26,18 @@ public final class OrbitGuideTest {
         assert OrbitGuide.playNext(true,false,true)==HIDDEN;
         assert OrbitGuide.playNext(true,true,false)==EMPTY;
         assert OrbitGuide.playNext(true,true,true)==VISIBLE;
-        assert OrbitGuide.playNextHint(EMPTY).equals("Пока список пуст.");
-        assert OrbitGuide.playNextHint(HIDDEN).equals("Ряд скрыт.");
-        assert OrbitGuide.playNextDescription(HIDDEN)
-            .equals("Здесь можно показывать фильмы и сериалы, которые вы не досмотрели.");
-        assert OrbitGuide.playNextDescription(VISIBLE).startsWith("На главной появятся");
-        assert OrbitGuide.playNextAction(true).equals("Скрыть ряд");
-        assert OrbitGuide.playNextAction(false).equals("Показывать ряд");
+        assert HOME.title.equals("Главный экран");
+        assert OrbitGuide.playNextDescription(UNSUPPORTED).contains("недоступ");
+        for (OrbitGuide.PlayNext state : new OrbitGuide.PlayNext[] {EMPTY, VISIBLE, HIDDEN}) {
+            assert OrbitGuide.playNextDescription(state).endsWith("?");
+            assert OrbitGuide.playNextHint(state).contains("Play Next");
+        }
+        assert OrbitGuide.playNextAction(true).equals("Показывать на главной");
+        assert OrbitGuide.playNextAction(false).equals("Не показывать");
+        assert OrbitGuide.playNextFocus(HIDDEN)==1;
+        assert OrbitGuide.playNextFocus(EMPTY)==0;
+        assert OrbitGuide.playNextFocus(UNSUPPORTED)==0;
+        assert OrbitGuide.playNextFocus(VISIBLE)==0;
         Layout layout=new Layout();
         layout.content=false;
         assert layout.copy().playNext;

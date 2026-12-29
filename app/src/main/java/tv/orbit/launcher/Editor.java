@@ -33,7 +33,7 @@ final class Editor {
         if(!draft.content) return "Кино скрыто на главной. Приложения и входы доступны.";
         if(page.previewKey.length()>0&&!page.previewKey.equals("apps")&&!page.previewKey.startsWith("slot")) {
             int n=home.items(draft.here(),page.previewKey).size();
-            return n==0?"Пока нет доступных карточек. Пустой ряд не появится на главной.":"Карточек в этом ряду — "+n;
+            return n==0?"Пока нет карточек. На главной ряд скрыт.":"Карточек в ряду — "+n;
         }
         return "Настройки сохраняются автоматически.";
     }
@@ -132,7 +132,7 @@ final class Editor {
         menu.cancel=this::exit;
     }
     private void homeSettings() {
-        show(HOME_SCREEN,"Выберите вид и содержимое главной.",p->{
+        show(HOME_SCREEN,"Выберите, как выглядит главный экран и что на нём показывать.",p->{
             p.add("Вид главной   ·   "+Layout.NAMES[draft.mode],this::modes);
             if(draft.mode==1)p.add("Четыре позиции",this::slots);
             else p.add("Ряды и источники",rows::list);
@@ -170,7 +170,7 @@ final class Editor {
         dialog.dialog.setOnDismissListener(ignored->{if(dialog==shown)dialog=null;});
     }
     void profiles(){
-        show("Профили экрана","Три раскладки на этом телевизоре. Личные фотографии, «Моё» и настройки приватности в них не входят.",p->{
+        show("Профили экрана","На телевизоре можно сохранить три раскладки. Фото, список «Моё» и настройки приватности хранятся отдельно.",p->{
             for(int i=1;i<=3;i++) {
                 String key="profile."+i,title="Профиль "+i;
                 String stored=a.prefs.getString(key,null);
@@ -178,7 +178,7 @@ final class Editor {
             }
             if(a.prefs.contains("previous"))p.add("Восстановить предыдущую раскладку",this::restorePrevious);
             if(a.prefs.contains("draft"))p.add("Продолжить черновик",()->confirm("Восстановить черновик?",
-                "Будут сохранены изменения из черновика предыдущей версии Orbit.","Восстановить",()->{
+                "Orbit применит изменения из черновика предыдущей версии.","Восстановить",()->{
                     draft=Layout.decode(a.prefs.getString("draft",null));
                     Layout value=LayoutAutosave.accepted(a.layout,draft,false);
                     if(value!=null)persist(value,true);
@@ -186,13 +186,13 @@ final class Editor {
                     a.draw();
                 }));
             p.add("Сбросить раскладку",()->confirm("Сбросить раскладку?",
-                "Вернутся исходные настройки всех раскладок. Профили и «Моё» сохранятся.",
+                "Orbit сбросит все раскладки. Профили и список «Моё» сохранятся.",
                 "Сбросить",()->replace(new Layout())));
             p.add("Готово",a::pop);
         });
     }
     void profile(String key,String title){
-        show(title,"Профиль сохранит текущую раскладку. Вместо личной фотографии в нём будет тёмный фон.",p->{
+        show(title,"Сохраните текущую раскладку в профиле. Личное фото сменится тёмным фоном.",p->{
             String stored=a.prefs.getString(key,null);
             Runnable save=()->{
                 a.prefs.edit().putString(key,LayoutProfile.capture(draft).encode()).apply();
@@ -200,9 +200,9 @@ final class Editor {
             };
             if(stored!=null){
                 p.add("Загрузить раскладку",()->confirm("Загрузить раскладку?",
-                    "Настройки из профиля заменят текущую раскладку.","Загрузить",()->replace(Layout.decode(stored))));
+                    "Загрузка профиля заменит текущую раскладку.","Загрузить",()->replace(Layout.decode(stored))));
                 p.add("Заменить текущей раскладкой",()->confirm("Заменить "+title.toLowerCase(Locale.ROOT)+"?",
-                    "Текущая раскладка заменит прежнюю версию профиля.","Заменить",save));
+                    "Orbit перезапишет профиль текущей раскладкой.","Заменить",save));
                 p.add("Удалить профиль",()->confirm("Удалить "+title.toLowerCase(Locale.ROOT)+"?",
                     "Главный экран и другие профили останутся без изменений.","Удалить",()->{
                     a.prefs.edit().remove(key).apply();a.pop();
@@ -216,7 +216,7 @@ final class Editor {
         a.draw();
     }
     void privacy() {
-        show("Приватность","Действует сразу во всех раскладках. Историю просмотра Orbit не собирает.",p->{
+        show("Приватность","Настройка действует во всех раскладках. Orbit не собирает историю просмотра.",p->{
             p.add(check(home.privateMode)+"Скрыть «Моё» на главной",()->{
                 home.privateMode=!home.privateMode;
                 a.prefs.edit().putBoolean("private",home.privateMode).apply();a.draw();
@@ -229,7 +229,7 @@ final class Editor {
         });
     }
     void slots() {
-        Page page=show("Четыре позиции","Выберите кнопку для настройки.",p->{
+        Page page=show("Четыре позиции","Выберите плитку, которую хотите изменить.",p->{
             for(int i=0;i<4;i++) {
                 int index=i;
                 p.add((i+1)+"   "+home.label(draft.here(),home.slot(draft,i)),()->Widgets.position(this,index));

@@ -153,6 +153,15 @@ final class LiveGuide implements AutoCloseable {
 
     boolean supported(String channelTitle){return CHANNELS.containsKey(channelTitle);}
 
+    synchronized boolean loading(String channelTitle,long nowMillis,TimeZone zone){
+        Integer channel=CHANNELS.get(channelTitle);
+        if(closed || channel==null)return false;
+        long[] range=localDay(nowMillis,zone);
+        for(long day=utcDay(range[0]);day<range[1];day+=DAY)
+            if(pending.contains(new Key(channel,day)))return true;
+        return false;
+    }
+
     synchronized void request(String channelTitle){
         Integer channel=CHANNELS.get(channelTitle);
         if(closed || channel==null)return;

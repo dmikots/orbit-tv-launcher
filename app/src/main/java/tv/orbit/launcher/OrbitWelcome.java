@@ -20,8 +20,8 @@ final class OrbitWelcome {
     private static final String HOME_CHOOSER_REPLAY = "welcome.homeChooserReplay";
     private static final String IDEA = "Предложить идею";
     private static final int LEFT = 64;
-    private static final int GUIDE_TEXT_WIDTH = 392;
-    private static final int GUIDE_BUTTON_Y = 375, GUIDE_BUTTON_STEP = 60;
+    private static final int GUIDE_TEXT_WIDTH = 398;
+    private static final int GUIDE_BUTTON_Y = 310, GUIDE_BUTTON_STEP = 64;
 
     private OrbitWelcome() {}
 
@@ -53,8 +53,8 @@ final class OrbitWelcome {
 
     static void about(MainActivity host) {
         Page page=new Page("О приложении","",p->{
-            p.add("Вернуться в настройки",host::pop);
-            p.add("Повторить знакомство",()->guide(host,Step.WELCOME,true));
+            p.add("Назад",host::pop);
+            p.add("Пройти настройку заново",()->guide(host,Step.WELCOME,true));
         });
         page.welcome=Screen.ABOUT;
         page.qr=OrbitSupport.ideaTarget();
@@ -72,6 +72,7 @@ final class OrbitWelcome {
             this.step=step;
             this.replay=replay;
             welcome=Screen.GUIDE;
+            if(step==Step.PLAY_NEXT)position=OrbitGuide.playNextFocus(playNextState(host));
             cancel=()->back(host,this);
         }
     }
@@ -108,24 +109,33 @@ final class OrbitWelcome {
     private static void fillGuide(MainActivity host,GuidePage page) {
         switch(page.step) {
             case WELCOME:
-                page.add("Начать настройку",()->guide(host,page.step.next(),page.replay));
-                page.add("Сразу на главную",()->leaveGuide(host,true));
+                page.add("Настроить Orbit",()->guide(host,page.step.next(),page.replay));
+                page.add("Открыть без настройки",()->leaveGuide(host,true));
                 break;
             case HOME:
                 Runnable next=()->guide(host,page.step.next(),page.replay);
                 OrbitGuide.HomeAccess access=homeAccess(host,page);
-                if(access==OrbitGuide.HomeAccess.SELECTED)page.add("К просмотру",next);
-                else {
-                    if(access==OrbitGuide.HomeAccess.CHOOSER)page.add("Выбрать главный экран",()->chooseHome(host,page));
-                    page.add("Пропустить шаг",next);
-                }
+                if(access==OrbitGuide.HomeAccess.CHOOSER) {
+                    page.add("Открыть настройки ТВ",()->chooseHome(host,page));
+                    page.add("Не сейчас",next);
+                } else page.add("Далее",next);
                 break;
             case PLAY_NEXT:
-                page.add("Открыть Orbit",()->leaveGuide(host,true));
-                if(supportsPlayNext())page.add(OrbitGuide.playNextAction(host.layout.playNext),
-                    ()->host.editor.setPlayNextVisible(!host.layout.playNext));
+                if(supportsPlayNext()) {
+                    page.add(OrbitGuide.playNextAction(true),()->finishPlayNext(host,true));
+                    page.add(OrbitGuide.playNextAction(false),()->finishPlayNext(host,false));
+                } else page.add("Открыть Orbit",()->leaveGuide(host,true));
                 break;
         }
+    }
+
+    private static OrbitGuide.PlayNext playNextState(MainActivity host) {
+        return OrbitGuide.playNext(supportsPlayNext(),host.layout.playNext,!host.home.continueWatching.isEmpty());
+    }
+
+    private static void finishPlayNext(MainActivity host,boolean show) {
+        host.editor.setPlayNextVisible(show);
+        leaveGuide(host,true);
     }
 
     private static void chooseHome(MainActivity host,GuidePage page) {
@@ -167,75 +177,86 @@ final class OrbitWelcome {
         host.push(page);
     }
 
-    static void render(MainActivity host, Stage s, Page p) {
-        if(p instanceof GuidePage){renderGuide(host,s,(GuidePage)p);return;}
+    static void render(MainActivity host, Stage s, Page p, HomeRenderer renderer) {
+        if(p instanceof GuidePage){renderGuide(host,s,(GuidePage)p,renderer);return;}
         background(s);
         s.icon(host.getDrawable(R.drawable.orbit),LEFT,44,52);
         if(p.welcome==Screen.ABOUT) {
             s.text(p.name,LEFT,107,560,66,54,FG,true);
-            s.label("Лаунчер бесплатен. В Orbit нет рекламы и премиум-подписки.",
+            s.label("В Orbit нет рекламы, подписок и платных функций.",
                 LEFT,193,476,62,23,SUB,false,2,false);
             s.text(IDEA,LEFT,273,475,42,27,FG,true);
             s.text(OrbitSupport.EMAIL,LEFT,319,475,36,23,FG,false);
             qr(host,s,p);
-            String caption=p.qr.startsWith("mailto:")?"QR для письма":"QR для формы";
+            String caption=p.qr.startsWith("mailto:")?"Написать нам":"Открыть форму";
             s.label(caption,620,397,248,33,19,FG,true,1,true);
             for(int i=0;i<p.entries.size();i++)button(s,p,i,369+i*47);
         } else {
             s.label(p.name,LEFT,108,520,112,48,FG,true,2,false);
                 s.text(OrbitSupport.EMAIL,LEFT,193,485,42,30,FG,true);
                 String instructions=p.qr.startsWith("mailto:")
-                    ?"Напишите на этот адрес или отсканируйте QR-код камерой телефона. Письмо отправите сами."
-                    :"Отсканируйте QR-код, чтобы предложить идею в форме, или напишите на этот адрес.";
+                    ?"Напишите нам на почту. Можно открыть письмо по QR-коду."
+                    :"Отправьте идею через форму по QR-коду или напишите нам на почту.";
                 s.label(instructions,LEFT,258,460,96,23,SUB,false,3,false);
             qr(host,s,p);
             button(s,p,0,426);
         }
     }
 
-    private static void renderGuide(MainActivity host,Stage s,GuidePage page) {
-        int canvas=0xff0a1224;
-        s.box(0,0,960,540,0,canvas);
-        String asset=page.step==Step.PLAY_NEXT?"orbit-resume.jpg":"orbit-guide.jpg";
-        if(!s.art("wallpaper/"+asset,64,0,896,540,0))s.art("wallpaper/saturn.jpg",64,0,896,540,0);
-        int columnRight=LEFT+GUIDE_TEXT_WIDTH;
-        s.box(0,0,columnRight,540,0,canvas);
-        s.shade(columnRight,0,132,540,LEFT_RIGHT,canvas,0x900a1224,0x000a1224);
-        s.icon(host.getDrawable(R.drawable.orbit),LEFT,43,48);
-        s.text((page.step.ordinal()+1)+" из "+Step.values().length,LEFT+64,51,160,32,18,SUB,false);
-        s.text(page.name,LEFT,117,GUIDE_TEXT_WIDTH,59,32,FG,true);
-
+    private static void renderGuide(MainActivity host,Stage s,GuidePage page,HomeRenderer renderer) {
         String description, note="";
+        String wallpaper;
         switch(page.step) {
             case WELCOME:
-                description="Все функции бесплатны. В Orbit нет рекламы и платных подписок.";
-                note="Есть пожелания? Напишите нам в разделе «О приложении».";
+                wallpaper="saturn";
+                description="Любимые приложения, телеканалы и входы HDMI на одном экране.";
+                note="Все функции бесплатны. В Orbit нет рекламы и подписок.";
                 break;
             case HOME:
+                wallpaper="orbit-guide";
                 switch(homeAccess(host,page)) {
                     case SELECTED:
-                        description="Кнопка Home уже открывает Orbit.";
+                        description="При нажатии Home уже открывается Orbit.";
                         break;
                     case CHOOSER:
-                        description="Хотите открывать Orbit кнопкой с домиком? Выберите Orbit в настройках телевизора.";
+                        description="Чтобы при нажатии Home открывался Orbit, выберите его в настройках телевизора.";
                         break;
                     case MANUAL:
-                        description="Чтобы открывать Orbit кнопкой с домиком, выберите его в настройках телевизора.";
-                        note="Пропустите шаг, если выбор главного экрана недоступен.";
+                        description="Если телевизор позволяет сменить главный экран, выберите Orbit в настройках ТВ.";
                         break;
                     default:
-                        description="На этом телевизоре открывайте Orbit из списка приложений.";
+                        description="Эту версию Orbit можно открыть из списка приложений.";
                 }
                 break;
             default:
-                boolean hasEntries=!host.home.continueWatching.isEmpty();
-                OrbitGuide.PlayNext state=OrbitGuide.playNext(supportsPlayNext(),host.layout.playNext,hasEntries);
+                wallpaper="whale";
+                OrbitGuide.PlayNext state=playNextState(host);
                 description=OrbitGuide.playNextDescription(state);
                 note=OrbitGuide.playNextHint(state);
         }
-        s.label(description,LEFT,204,GUIDE_TEXT_WIDTH,82,21,FG,false,3,false);
-        if(!note.isEmpty())s.label(note,LEFT,297,GUIDE_TEXT_WIDTH,66,18,SUB,false,3,false);
-        for(int i=0;i<page.entries.size();i++)button(s,page,i,GUIDE_BUTTON_Y+i*GUIDE_BUTTON_STEP,344,50);
+        s.box(0,0,960,540,0,0xff080d1a);
+        s.art("wallpaper/"+wallpaper+".jpg",0,0,960,540,0);
+        s.shade(0,0,960,540,LEFT_RIGHT,0xff080d1a,0xf7080d1a,0xb6080d1a,0x22080d1a,0x08080d1a);
+        if(page.step==Step.WELCOME) {
+            s.shape(470,140,438,253,10,0xff080b10,0x88afc2d7,1);
+            s.previewViewport(477,147,424);
+            try {
+                Layout preview=host.layout.copy();
+                preview.motion=false;
+                renderer.render(preview,page);
+            } finally { s.viewport(false); }
+        }
+        s.icon(host.getDrawable(R.drawable.orbit),LEFT,44,36);
+        s.text("Orbit TV",LEFT+46,44,125,36,22,FG,true);
+        int count=Step.values().length;
+        for(int i=0;i<count;i++)s.box(LEFT+164+i*25,60,20,4,2,i<=page.step.ordinal()?FG:0x55ffffff);
+        s.text((page.step.ordinal()+1)+" из "+count,LEFT+248,44,90,36,17,SUB,false);
+        s.text(page.name,LEFT,112,GUIDE_TEXT_WIDTH+16,50,35,FG,true);
+        s.label(description,LEFT,172,GUIDE_TEXT_WIDTH,85,21,FG,false,3,false);
+        if(!note.isEmpty())s.label(note,LEFT,238,GUIDE_TEXT_WIDTH,60,18,SUB,false,2,false);
+        for(int i=0;i<page.entries.size();i++)button(s,page,i,GUIDE_BUTTON_Y+i*GUIDE_BUTTON_STEP,300,52);
+        if(page.step==Step.WELCOME)
+            s.text("Идеи для обновлений ждём в разделе «О приложении».",LEFT,456,525,37,17,SUB,false);
     }
 
     private static void qr(MainActivity host,Stage s,Page page) {
@@ -265,7 +286,7 @@ final class OrbitWelcome {
         boolean focused=s.actionFocused(key,index==page.position);
         s.shape(LEFT,y,width,height,10,focused?FG:0xec182133,focused?FG:0x649bb1ce,1);
         int inset=Math.round(height*.42f);
-        s.text(entry.name,LEFT+inset,y,width-2*inset,height,21,focused?0xff15202d:FG,focused);
+        s.label(entry.name,LEFT+inset,y,width-2*inset,height,20,focused?0xff15202d:FG,focused,1,true);
         s.action(key,entry.name,LEFT,y,width,height,index==page.position,()->page.select(index),
             ()->{page.select(index);entry.run.run();},null);
     }

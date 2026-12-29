@@ -8,10 +8,8 @@ import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.net.Uri;
-import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Typeface;
-import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.StateListDrawable;
 import android.os.Build;
@@ -29,12 +27,9 @@ import android.view.SurfaceView;
 import android.view.View;
 import android.widget.Button;
 import android.widget.FrameLayout;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
-import android.widget.Toast;
-import com.google.zxing.WriterException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -57,7 +52,7 @@ public final class LiveTvActivity extends Activity implements LiveStreamPlayer.L
     private boolean returningFromWebsite, confirmCard;
     private int channelTransparency;
     private RemoteCursor cursor;
-    private FrameLayout root, video, websiteSheet;
+    private FrameLayout root, video;
     private LinearLayout controls, status;
     private LiveTvDirectory directory;
     private LiveGuide guide;
@@ -102,17 +97,11 @@ public final class LiveTvActivity extends Activity implements LiveStreamPlayer.L
         stream = new LiveStreamPlayer(this, this);
         guide = new LiveGuide(this::runOnUiThread, this::updateGuide);
         directory = new LiveTvDirectory(this, channels, guide, scale, readable, channelTransparency,
-            this::websiteLabel, this::openChannel, this::finish);
+            this::canOpenWebsite, websiteHandlers::clear, this::openChannel, this::finish);
         root.addView(directory, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
         directory.select(returnChannel, true);
-        if (saved != null) {
-            if (saved.getBoolean("program")) directory.showProgram();
-            else if (saved.getBoolean("websiteQr") && !channels.isEmpty()) {
-                LiveChannels.Channel channel = channels.get(directory.selected());
-                if (channel.website != null) showWebsiteQr(channel);
-            }
-        }
+        if (saved != null && saved.getBoolean("program")) directory.showProgram();
     }
 
     private void updateGuide() {
@@ -215,9 +204,9 @@ public final class LiveTvActivity extends Activity implements LiveStreamPlayer.L
         video.requestFocus();
     }
 
-    private String websiteLabel(String website) {
+    private boolean canOpenWebsite(String website) {
         if (!websiteHandlers.containsKey(website)) websiteHandlers.put(website, findHandler(website));
-        return websiteHandlers.get(website) == null ? "На телефоне · QR" : "Сайт вещателя ↗";
+        return websiteHandlers.get(website) != null;
     }
 
     private Intent findHandler(String website) {
@@ -233,83 +222,36 @@ public final class LiveTvActivity extends Activity implements LiveStreamPlayer.L
                     || "com.android.tv.frameworkpackagestubs".equals(candidate.packageName)) continue;
             if (resolved != null && resolved.activityInfo != null
                     && candidate.name.equals(resolved.activityInfo.name)
-                    && candidate.packageName.equals(resolved.activityInfo.packageName)) return view;
+                    && candidate.packageName.equals(resolved.activityInfo.packageName)) {
+                return view.setComponent(new ComponentName(candidate.packageName, candidate.name));
+            }
             if (first == null) first = candidate;
         }
         return first == null ? null : view.setComponent(new ComponentName(first.packageName, first.name));
     }
 
     private void openWebsite(LiveChannels.Channel channel) {
-        Intent handler = findHandler(channel.website);
-        if (handler == null) {
-            websiteHandlers.put(channel.website, null);
-            showWebsiteQr(channel);
-            return;
+        boolean expectedWebsite = canOpenWebsite(channel.website);
+        Intent handler = expectedWebsite ? findHandler(channel.website) : null;
+        if (handler != null) {
+            try {
+                startActivity(handler);
+                returningFromWebsite = true;
+                return;
+            } catch (ActivityNotFoundException | SecurityException unavailable) {
+                returningFromWebsite = false;
+            }
         }
-        try {
-            returningFromWebsite = true;
-            startActivity(handler);
-        } catch (ActivityNotFoundException | SecurityException unavailable) {
-            returningFromWebsite = false;
+        if (expectedWebsite) {
+            android.widget.Toast.makeText(this, "Сайт не открылся. Показываем программу передач.",
+                android.widget.Toast.LENGTH_SHORT).show();
+            // The same app may have handled links for all visible channels.
+            websiteHandlers.clear();
             websiteHandlers.put(channel.website, null);
-            showWebsiteQr(channel);
-        }
-    }
-
-    private void showWebsiteQr(LiveChannels.Channel channel) {
-        Bitmap code;
-        try {
-            code = QrImage.encode(channel.website, 384);
-        } catch (WriterException unavailable) {
-            Toast.makeText(this, "Не удалось показать QR-код", Toast.LENGTH_SHORT).show();
-            return;
+            directory.refreshWebsiteLabels();
         }
         cursor.hide();
-        directory.setVisibility(View.GONE);
-        websiteSheet = new FrameLayout(this);
-        websiteSheet.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-            new int[]{CellAppearance.CHANNEL_TOP, CellAppearance.CHANNEL_CENTER, CellAppearance.CHANNEL_BOTTOM}));
-        root.addView(websiteSheet, new FrameLayout.LayoutParams(-1, -1));
-
-        LinearLayout content = line();
-        content.setPadding(px(30), px(29), px(30), px(29));
-        content.setBackground(shape(0xff172332, 0xff344a5d, 15));
-        websiteSheet.addView(content, new FrameLayout.LayoutParams(px(796), -2, Gravity.CENTER));
-        LinearLayout details = column();
-        LinearLayout.LayoutParams detailsBox = new LinearLayout.LayoutParams(0, -2, 1);
-        detailsBox.rightMargin = px(35);
-        content.addView(details, detailsBox);
-        TextView title = label(channel.title, 38, LIGHT, true);
-        title.setMaxLines(2);
-        title.setEllipsize(TextUtils.TruncateAt.END);
-        if (Build.VERSION.SDK_INT >= 28) title.setAccessibilityHeading(true);
-        details.addView(title);
-        TextView domain = label(Uri.parse(channel.website).getHost(), 22, AQUA, true);
-        domain.setPadding(0, px(10), 0, px(17));
-        details.addView(domain);
-        details.addView(label("Наведите камеру телефона, чтобы открыть сайт вещателя", 22, MUTED, false));
-        Button back = button("← Назад", 19, this::closeWebsiteQr);
-        LinearLayout.LayoutParams backBox = new LinearLayout.LayoutParams(px(151), px(49));
-        backBox.topMargin = px(27);
-        details.addView(back, backBox);
-
-        ImageView qr = new ImageView(this);
-        BitmapDrawable bitmap = new BitmapDrawable(getResources(), code);
-        bitmap.setFilterBitmap(false);
-        qr.setImageDrawable(bitmap);
-        qr.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        qr.setBackgroundColor(Color.WHITE);
-        qr.setContentDescription("QR-код сайта «" + channel.title + "»");
-        content.addView(qr, new LinearLayout.LayoutParams(px(248), px(248)));
-        back.requestFocus();
-    }
-
-    private void closeWebsiteQr() {
-        cursor.hide();
-        root.removeView(websiteSheet);
-        websiteSheet = null;
-        directory.setVisibility(View.VISIBLE);
-        directory.select(returnChannel, true);
+        directory.showProgram();
     }
 
     private void closeChannel() {
@@ -404,7 +346,7 @@ public final class LiveTvActivity extends Activity implements LiveStreamPlayer.L
         if (initial) shutter.setVisibility(View.VISIBLE);
         spinner.setVisibility(View.VISIBLE);
         retry.setVisibility(View.GONE);
-        message.setText(initial ? "Подключаем эфир…" : "Восстанавливаем эфир…");
+        message.setText(initial ? "Загружаем эфир…" : "Переподключаемся…");
         status.setVisibility(View.VISIBLE);
         showControls();
     }
@@ -483,13 +425,11 @@ public final class LiveTvActivity extends Activity implements LiveStreamPlayer.L
         super.onSaveInstanceState(out);
         out.putInt("selected", directory.selected());
         out.putBoolean("program", directory.programIsOpen());
-        out.putBoolean("websiteQr", websiteSheet != null);
     }
 
     @Override public void onBackPressed() {
         cursor.hide();
-        if (websiteSheet != null) closeWebsiteQr();
-        else if (watching) closeChannel();
+        if (watching) closeChannel();
         else if (directory.programIsOpen()) directory.closeProgram();
         else super.onBackPressed();
     }
@@ -502,7 +442,6 @@ public final class LiveTvActivity extends Activity implements LiveStreamPlayer.L
             if (!pressed && !event.isCanceled()) onBackPressed();
             return true;
         }
-        if (websiteSheet != null) return super.dispatchKeyEvent(event);
         if(pressed && (action==Remote.UP || action==Remote.DOWN || action==Remote.LEFT || action==Remote.RIGHT)) {
             confirmCard = false;
             int hover = directory.hovered();
@@ -565,7 +504,6 @@ public final class LiveTvActivity extends Activity implements LiveStreamPlayer.L
             if(action==MotionEvent.ACTION_HOVER_EXIT)cursor.hide();
             else if (action == MotionEvent.ACTION_SCROLL) {
                 cursor.show(event.getX(), event.getY());
-                if (websiteSheet != null) return true;
                 if (!watching) {
                     float delta = -event.getAxisValue(MotionEvent.AXIS_VSCROLL);
                     if (directory.programIsOpen()) {
@@ -581,7 +519,7 @@ public final class LiveTvActivity extends Activity implements LiveStreamPlayer.L
             else if(action==MotionEvent.ACTION_HOVER_ENTER || action==MotionEvent.ACTION_HOVER_MOVE) {
                 if(!cursor.move(event.getX(),event.getY(),scale))return true;
                 if (watching) showControls();
-                else if (websiteSheet == null) directory.hoverAt((int) event.getRawX(), (int) event.getRawY());
+                else directory.hoverAt((int) event.getRawX(), (int) event.getRawY());
             }
         }
         return super.dispatchGenericMotionEvent(event);

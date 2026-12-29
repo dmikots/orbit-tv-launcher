@@ -138,7 +138,7 @@ final class AppTileActions {
         } catch(RuntimeException failure) {
             uninstalling=null;
             OrbitMetrics.report(host,APP_UNINSTALL_RESULT,OUTCOME_FAILED);
-            host.notice("Не удалось открыть системный экран удаления.");
+            host.notice("Не удалось открыть окно удаления.");
         }
     }
 
@@ -160,7 +160,7 @@ final class AppTileActions {
         } else {
             boolean cancelled=result==Activity.RESULT_CANCELED;
             OrbitMetrics.report(host,APP_UNINSTALL_RESULT,cancelled?OUTCOME_CANCELLED:OUTCOME_FAILED);
-            if(!cancelled)host.notice("Приложение осталось на телевизоре.");
+            if(!cancelled)host.notice("Не удалось удалить приложение.");
         }
         return true;
     }
@@ -222,7 +222,7 @@ final class AppTileActions {
         s.text(page.name,63,PANEL_Y+3,219,36,host.layout.largeText?19:17,FG,true);
         int index=0;
         if(page.movable)button(s,page,index++,286,171);
-        else disabled(s,renderer,MOVE,"Одна позиция",286,171);
+        else disabled(s,renderer,MOVE,"Некуда переместить",286,171);
         if(page.deletion==Deletion.AVAILABLE)button(s,page,index++,467,234);
         else disabled(s,renderer,DELETE,page.deletion.note,467,234);
         button(s,page,index,711,190);

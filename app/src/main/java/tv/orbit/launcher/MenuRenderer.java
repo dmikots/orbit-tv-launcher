@@ -89,24 +89,24 @@ final class MenuRenderer {
         String soundStatus=sound?"Звук включён":"Звук выключен";
         String status="Окно "+seconds+"  ·  "+soundStatus;
         String delivery=overlay
-            ?"Пока видно уведомление поверх приложения, пульт управляет им."
-            :"Уведомление появится в Orbit. Если время выйдет в другом приложении, оно появится при возврате.";
+            ?"Пока окно открыто, пульт управляет уведомлением."
+            :"Уведомление появится в Orbit. Если таймер закончится в другом приложении, вы увидите его при возврате.";
         String value, caption, note;
         switch(p.name) {
             case "Длительность окна":
                 value=selection.matches("[0-9]+ с")?selection:seconds;
-                caption="Окно закроется через это время";
-                note=value.equals(seconds)?"ОК или «Назад» закрывают окно раньше.":"Сейчас "+seconds+". ОК сохраняет выбранную длительность.";
+                caption="Окно закроется автоматически";
+                note=value.equals(seconds)?"Чтобы закрыть окно раньше, нажмите ОК или Назад.":"Сейчас "+seconds+". Нажмите ОК, чтобы сохранить.";
                 break;
             case "Звук сигнала":
                 value=sound?"Включён":"Выключен";
                 caption="Сейчас";
-                note="Если звук включён, он прозвучит один раз. Окно появляется и в беззвучном режиме.";
+                note="Сигнал звучит один раз. С выключенным звуком окно тоже появится.";
                 break;
             case "Показ таймера":
                 value=overlay?"Поверх приложений":"Только в Orbit";
                 caption="Текущий режим";
-                note="Для показа поверх приложений требуется разрешение Android. Пока видно уведомление, пульт управляет им.";
+                note="Разрешите показ поверх приложений в Android. Пока окно открыто, пульт управляет уведомлением.";
                 break;
             case "Показ сигнала":
                 value="Сигнал таймера";
@@ -117,7 +117,7 @@ final class MenuRenderer {
                 int separator=p.hint.indexOf(" · ");
                 value=separator<0?p.hint:p.hint.substring(0,separator);
                 caption=status;
-                note="Стрелки влево и вправо меняют время. Выберите «Запустить», чтобы начать отсчёт.";
+                note="Задайте время стрелками влево и вправо, затем выберите «Запустить».";
                 break;
             default:
                 String badge=TimerClock.badge(a);
@@ -171,7 +171,7 @@ final class MenuRenderer {
                 name=clean(p.entries.get(i).name);
                 break;
             }
-            if(name.equals("Назад"))previewCaption(s,"Приватность","Вернитесь в настройки Orbit.");
+            if(name.equals("Назад"))previewCaption(s,"Приватность","Возврат к настройкам Orbit.");
             else previewCaption(s,"Видимость списка «Моё»",p.hint);
             return;
         }
@@ -181,22 +181,22 @@ final class MenuRenderer {
         if(!p.widgetRow.isEmpty()) {
             if(p.name.equals("Добавить кнопку"))hint="ОК — добавить, Назад — отменить.";
             else if(p.name.equals("Верхнее меню"))hint="ОК — настроить выбранную кнопку.";
-            else hint="Рамка показывает выбранную кнопку.";
+            else hint="Выбранная кнопка выделена рамкой.";
         }
         if(p.previewKey.isEmpty() && p.name.equals("Оформление"))hint=appearanceHint(name,layout);
         if(p.name.equals("Пульт и запуск") && name.equals("Аэромышь"))
             hint="Наведите указатель на плитку и нажмите ОК. Стрелки работают как обычно.";
         if(!p.previewKey.isEmpty() && a.home.items(layout.here(),p.previewKey).isEmpty()
-            && !p.previewKey.startsWith("slot") && !p.previewKey.equals("top"))hint="Пока нет доступных карточек. Пустой ряд скрыт с главной.";
+            && !p.previewKey.startsWith("slot") && !p.previewKey.equals("top"))hint="Пока нет карточек. На главной ряд скрыт.";
         previewCaption(s,title,hint);
     }
 
     private static void settingsOverview(Stage s,String name){
         switch(name) {
-            case Editor.HOME_SCREEN:previewCaption(s,"Вид и состав главной","Выберите ряды или сетку, настройте подборки и профили.");break;
-            case "Пульт и запуск":previewCaption(s,"Управление с пульта","Настройте аэромышь, действия кнопок и стартовую плитку.");break;
+            case Editor.HOME_SCREEN:previewCaption(s,"Вид главного экрана","Выберите ряды или сетку. Здесь же можно сохранить раскладку.");break;
+            case "Пульт и запуск":previewCaption(s,"Управление с пульта","Настройте указатель, кнопки пульта и плитку при запуске.");break;
             case "Приложения и входы":previewCaption(s,"Ярлыки на главной","Выберите, какие приложения и входы будут видны.");break;
-            case "Оформление":previewCaption(s,"Фон и плитки","Настройте обои, фон ячеек, часы и погоду.");break;
+            case "Оформление":previewCaption(s,"Фон и плитки","Выберите обои, фон плиток, часы и погоду.");break;
             case "Приватность":previewCaption(s,"Что видно на главной","Выберите, показывать ли список «Моё».");break;
             case "О приложении":previewCaption(s,"Orbit TV","Информация о приложении и обратная связь.");break;
             default:break;
@@ -218,7 +218,7 @@ final class MenuRenderer {
         else sampleChannelCards(s,layout.channelTransparency);
         s.viewport(false);
         if(apps)previewCaption(s,"На главном экране","0% — сплошной фон. 100% — прозрачный.");
-        else previewCaption(s,"На карточках телеканалов","Настройте прозрачность подложки под текстом.");
+        else previewCaption(s,"На карточках телеканалов","Меняйте прозрачность фона под текстом.");
     }
 
     private static void sampleChannelCards(Stage s,int transparency) {
@@ -272,15 +272,15 @@ final class MenuRenderer {
 
     private static String appearanceHint(String name,Layout layout){
         switch(name) {
-            case "Обои и движение":return "Выберите фон, настройте движение и запуск заставки.";
-            case "Плитки и подписи":return "Задайте размер, форму и подписи ярлыков.";
+            case "Обои и движение":return "Выберите обои и настройте, когда включается заставка.";
+            case "Плитки и подписи":return "Выберите размер и форму плиток. Можно скрыть подписи.";
             case "Верхнее меню":return "Измените порядок кнопок и названия разделов.";
-            case "Часы":return layout.clock?"Время показано в верхнем меню.":"Время скрыто в верхнем меню.";
-            case "Дата":return layout.date?"Дата показана рядом со временем.":"Дата скрыта в верхнем меню.";
-            case "Погода":return layout.weatherEnabled?"Измените город или скройте виджет.":"Включите виджет и выберите город.";
+            case "Часы":return layout.clock?"Часы видны в верхнем меню.":"Часы скрыты.";
+            case "Дата":return layout.date?"Дата видна рядом с часами.":"Дата скрыта.";
+            case "Погода":return layout.weatherEnabled?"Можно выбрать другой город или скрыть погоду.":"Включите погоду и выберите город.";
             case "Крупный текст":return layout.largeText?"Названия и подписи увеличены.":"Названия и подписи обычного размера.";
             case "Кино на главной":return layout.content?"Фильмы и подборки видны на главной.":"На главной видны приложения и входы.";
-            default:return "Сохраните изменения оформления.";
+            default:return "Изменения сохраняются сразу.";
         }
     }
 
@@ -307,7 +307,7 @@ final class MenuRenderer {
         s.text("Настройки",X+80,175,207,69,26,FG,true);
         if(layout.clock) s.text(time,X+W-147,169,152,80,48,PAPER,true);
         s.box(X+19,271,W-38,1,0,0x33ffffff);
-        s.label(layout.clock?"Время телевизора видно в верхней строке.":"Верхняя строка без часов.",
+        s.label(layout.clock?"Часы показывают время телевизора.":"Верхняя строка без часов.",
             X+18,300,W-36,66,19,MUTED,false,2,false);
     }
     private static void typography(Stage s,Home home,Layout layout){
@@ -347,7 +347,7 @@ final class MenuRenderer {
         int i=0;
         for(int k=0;k<rows.size();k++)if(rows.get(k).key.equals(key))i=k;
         if(rows.isEmpty()){
-            illustration(s,"rows","Пока нет рядов","Добавьте приложения или выберите один из доступных каталогов.");return;
+            illustration(s,"rows","Пока нет рядов","Добавьте ряд приложений или выберите каталог.");return;
         }
         if(rows.size()==1){shelf(s,home,rows.get(0),179);return;}
         i=Math.max(0,i-1);
@@ -357,7 +357,7 @@ final class MenuRenderer {
     private static void offerRow(Stage s,Home home,Layout layout,String key){
         List<String> ids=home.items(layout.here(),key);
         if(ids.isEmpty()){
-            illustration(s,"rows","В ряду пока пусто","Проверьте выбранные источники и тип контента. Пустой ряд на главной не появится.");
+            illustration(s,"rows","В ряду пока пусто","Выберите источники для этого ряда. Пустые ряды скрыты.");
             return;
         }
         shelf(s,home,new Home.Row(key,home.title(key),ids),155);
@@ -436,11 +436,11 @@ final class MenuRenderer {
     }
     private static void empty(Stage s,Page p){
         if(p.name.equals("Моё")&&p.entries.size()==1)
-            illustration(s,"bookmark","Пока нет сохранённых фильмов","Откройте фильм и выберите «Сохранить в Моё».");
+            illustration(s,"bookmark","Пока нет сохранённых фильмов","Откройте фильм, чтобы сохранить его в «Моё».");
         else if(p.name.equals("Поиск")&&p.hint.equals("Ничего не найдено"))
             illustration(s,"search","Ничего не найдено","Попробуйте другое название или жанр.");
         else if(p.entry().name.equals("Настроить экран"))
-            illustration(s,"apps","Любимые приложения","Закрепите самые нужные ярлыки на главной.");
+            illustration(s,"apps","Любимые приложения","Закрепите нужные приложения на главной.");
         else if(p.entry().name.equals("Новый поиск"))
             illustration(s,"search","Новый поиск","Найдите другой фильм или приложение.");
         else s.icon(new Symbol("back",MUTED),X+166,190,126);

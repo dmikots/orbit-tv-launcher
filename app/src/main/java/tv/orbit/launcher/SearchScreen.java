@@ -159,9 +159,9 @@ final class SearchScreen {
             final int index=i;
             s.action(target,key,x,y,42,40,selected,()->{nav.result=-1;nav.keyboard=index;},()->change(index),null);
         }
-        s.label("Удерживайте удаление, чтобы очистить запрос",32,437,278,56,14,SUB,false,3,false);
+        s.label("Удерживайте ОК на клавише ⌫, чтобы очистить запрос",32,437,278,56,14,SUB,false,3,false);
         if(results.isEmpty()) {
-            s.label("Проверьте название или очистите запрос",350,140,560,64,22,SUB,false,2,false);
+            s.label("Ничего не найдено. Попробуйте другое название.",350,140,560,64,22,SUB,false,2,false);
             return;
         }
         int first=nav.firstRow()*2;

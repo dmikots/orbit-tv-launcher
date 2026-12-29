@@ -62,7 +62,7 @@ final class Widgets {
     }
 
     static void navigation(Editor e) {
-        e.show("Верхнее меню","Выберите кнопку для настройки.",p->{
+        e.show("Верхнее меню","Выберите кнопку, которую хотите изменить.",p->{
             List<String> nav=e.draft.nav;
             p.widgetRow="";p.widgetId="";
             for(int i=0;i<nav.size();i++){
@@ -300,7 +300,7 @@ final class Widgets {
                 p.add(ATTR[i]+"   ·   "+VALUES[i][value(current,i)],()->options(field));
             }
             if(!current.plain())p.add("Сбросить оформление",()->e.confirm("Сбросить оформление?",
-                "Кнопка вернётся к стандартному оформлению.","Сбросить",()->{
+                "Вернётся оформление по умолчанию.","Сбросить",()->{
                     e.draft.styles.remove(styleKey);
                     a.draw();
                 }));

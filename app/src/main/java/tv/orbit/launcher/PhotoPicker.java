@@ -37,7 +37,7 @@ final class PhotoPicker {
         } catch(ActivityNotFoundException | SecurityException first) {
             try {a.startActivityForResult(content(),REQUEST);}
             catch(ActivityNotFoundException | SecurityException second) {
-                drafts.remove(a);a.notice("Не удалось открыть выбор фотографии.");
+                drafts.remove(a);a.notice("Не удалось открыть выбор фото.");
             }
         }
     }
@@ -112,7 +112,7 @@ final class PhotoPicker {
             final String saved=name;
             a.runOnUiThread(()->{
                 if(a.isDestroyed() || a.isFinishing()) return;
-                if(saved==null) {a.notice("Не удалось сохранить фотографию.");return;}
+                if(saved==null) {a.notice("Не удалось сохранить фото.");return;}
                 if(a.editor==null || a.editor.draft!=draft) {
                     new File(folder(a),saved).delete();return;
                 }

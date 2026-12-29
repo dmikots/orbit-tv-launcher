@@ -58,7 +58,7 @@ final class OrbitNameDialog {
         Runnable accept=()->{
             String name=field.getText().toString().trim().replaceAll("\\s+"," ");
             if(name.isEmpty()){
-                field.requestFocus();field.setError("Введите другое название");return;
+                field.requestFocus();field.setError("Введите название");return;
             }
             dialog.dismiss();
             result.accept(name);

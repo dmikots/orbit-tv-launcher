@@ -26,18 +26,18 @@ final class Personalize {
                 if(wallpaper) {
                     p.hint=wallpaperHint();
                 } else if(title.equals(HOME_DIM)) {
-                    p.hint="Меняет фон под плитками и текстом главной. Заставка сохраняет свою яркость.";
+                    p.hint="Затемнение действует только на фон главной. Яркость заставки сохраняется.";
                 } else if(motion && !LoopScenes.isVideo(l.wallpaper)) {
-                    p.hint=l.mode==1?"В сетке обычные обои остаются неподвижными."
-                        :"Движение обычных обоев видно на главной после паузы.";
+                    p.hint=l.mode==1?"В сетке обычные обои неподвижны."
+                        :"Обычные обои начинают двигаться после паузы на главной.";
                 } else if(title.equals("Автозапуск")) {
                     p.hint=p.position==0
-                        ?"Заставку можно будет запустить вручную. ОК подтверждает выбор."
-                        :"Заставка появится после паузы на главной Orbit. ОК подтверждает выбор.";
+                        ?"Заставка запускается вручную. Нажмите ОК, чтобы сохранить."
+                        :"Заставка включится после паузы на главной. Нажмите ОК, чтобы сохранить.";
                 } else if(cells!=null) {
                     p.hint="ОК сохраняет выбор. Назад отменяет предпросмотр.";
                 } else {
-                    p.hint="Стрелки меняют пример справа. ОК подтверждает выбор.";
+                    p.hint="Стрелки меняют предпросмотр. Нажмите ОК, чтобы сохранить.";
                 }
                 for(int i=0;i<names.length;i++){
                     int option=i;
@@ -112,12 +112,12 @@ final class Personalize {
         e.show("Погода","",p->{
             WeatherReading reading=a.weather.current(l.weatherCity);
             String status;
-            if(!l.weatherEnabled)status="Виджет скрыт.";
+            if(!l.weatherEnabled)status="Погода скрыта.";
             else if(reading!=null) {
                 status=l.weatherCity.name+" · "+reading.temperature();
                 if(!reading.type.label.isEmpty())status+=" · "+reading.type.label;
                 status+=".";
-            } else if(a.weather.loading(l.weatherCity))status="Загружаем погоду.";
+            } else if(a.weather.loading(l.weatherCity))status="Загрузка погоды…";
             else status="Погода пока недоступна.";
             p.hint=status+" Данные Open-Meteo.";
             toggle(p,"Показывать на главной",l.weatherEnabled,()->l.weatherEnabled=!l.weatherEnabled);
@@ -125,7 +125,7 @@ final class Personalize {
         });
     }
     private void weatherCities(){
-        e.show("Город для погоды","Выберите город из списка или найдите его по названию.",p->{
+        e.show("Город для погоды","Выберите город или найдите его по названию.",p->{
             p.add("Найти город",this::weatherSearch);
             if(!l.weatherCity.isPreset())
                 p.add(e.check(true)+l.weatherCity.label(),a::pop);
@@ -137,7 +137,7 @@ final class Personalize {
         e.dialog=new OrbitNameDialog(a,"Название города","",query->{
             if(e.draft!=l)return;
             if(query.codePointCount(0,query.length())<2){
-                a.notice("Введите хотя бы две буквы названия.");
+                a.notice("Введите не меньше двух букв.");
                 return;
             }
             cityResults(query);
@@ -147,7 +147,7 @@ final class Personalize {
     }
     private void cityResults(String query){
         List<WeatherCity> results=new ArrayList<>();
-        Page page=e.show("Поиск города","Ищем «"+query+"» в Open-Meteo.",p->{
+        Page page=e.show("Поиск города","Ищем «"+query+"»…",p->{
             for(WeatherCity city:results)p.add(city.label(),()->{
                 l.weatherCity=city;
                 a.pages.pop();
@@ -157,18 +157,18 @@ final class Personalize {
         });
         a.weather.search(query,cities->{
             if(e.draft!=l || !a.pages.contains(page))return;
-            if(cities==null)page.hint="Open-Meteo недоступен. Попробуйте позже или выберите город из списка.";
-            else if(cities.isEmpty())page.hint="По запросу «"+query+"» города не найдены.";
+            if(cities==null)page.hint="Поиск городов недоступен. Попробуйте позже или выберите город из списка.";
+            else if(cities.isEmpty())page.hint="По запросу «"+query+"» ничего не найдено.";
             else {
                 results.addAll(cities);
-                page.hint="Выберите город. Рядом с названием указаны регион и страна.";
+                page.hint="Выберите город по названию, региону и стране.";
             }
             page.position=0;
             a.draw();
         });
     }
     private void wall(){
-        e.show("Обои и движение","Заставка открывается на главной Orbit.",p->{
+        e.show("Обои и движение","Заставка включается на главном экране.",p->{
             p.wallpaperLoopPreview=p.position==0 || (p.position==1 && LoopScenes.isVideo(l.wallpaper));
             List<String> backgrounds=new ArrayList<>(Arrays.asList("На закате","Орбита",a.getString(R.string.wallpaper_planet_title),"Тёмный","Моя фотография"));
             for(int id=LoopScenes.FIRST;id<=LoopScenes.LAST;id++)backgrounds.add(LoopScenes.name(id));
@@ -186,7 +186,7 @@ final class Personalize {
                 LoopScenes.idleIndex(l.screensaverMinutes),v->l.screensaverMinutes=LoopScenes.IDLE_MINUTES[v]);
             p.add("Запустить заставку",()->WallpaperSaver.open(a,l));
             if(PhotoPicker.available(a))p.add("Выбрать фотографию",()->PhotoPicker.open(a));
-            else p.add("Своя фотография",()->a.notice("На телевизоре нет приложения для выбора фотографий."));
+            else p.add("Своя фотография",()->a.notice("На телевизоре нет приложения для выбора фото."));
         });
     }
     private void tiles(){
@@ -219,8 +219,8 @@ final class Personalize {
         }
     }
     void remote(){
-        e.show("Пульт и запуск","Цветные кнопки действуют на главной, если телевизор передаёт их приложению.",p->{
-            p.add("Кнопка Home",this::homeSettings);
+        e.show("Пульт и запуск","Цветные кнопки работают на главной, если телевизор передаёт их Orbit.",p->{
+            p.add("Главный экран",this::homeSettings);
             p.add("Назначения кнопок",this::keys);
             p.add("Стартовая плитка",this::startTile);
             toggle(p,"Аэромышь",l.airMouse,()->l.airMouse=!l.airMouse);
@@ -230,24 +230,24 @@ final class Personalize {
     }
     static final String[] ACTIONS={"В начало","Все приложения","Поиск","Моё","Настройки","Входы","Где смотреть","Действия плитки"};
     private void homeSettings(){
-        e.show("Кнопка Home","",p->{
+        e.show("Главный экран","",p->{
             boolean current=defaultHome(a);
-            p.hint=!Variant.HOME?"Для системной кнопки нужна сборка Orbit TV Home.":
-                current?"Home открывает Orbit. Для возврата к прежнему экрану выберите его в Android.":
-                "Сейчас Home не открывает Orbit. После изменения настроек проверьте кнопку Home.";
+            p.hint=!Variant.HOME?"Чтобы сменить главный экран, установите Orbit TV Home.":
+                current?"Home открывает Orbit. В настройках Android можно вернуть прежний экран.":
+                "Чтобы при нажатии Home открывался Orbit, выберите его в настройках телевизора.";
             Intent settings=homeSettingsIntent(a);
             if(settings!=null)
-                p.add("Выбрать экран в Android",()->{
+                p.add("Открыть настройки ТВ",()->{
                     try{e.checkpoint();a.startActivity(settings);}
-                    catch(RuntimeException ignored){a.notice("Телевизор не разрешил открыть выбор экрана.");}
+                    catch(RuntimeException ignored){a.notice("Не удалось открыть выбор главного экрана.");}
                 });
-            else if(Variant.HOME)p.hint+=" Меню выбора недоступно на этом ТВ.";
-            choice(p,"Повторный Home",ACTIONS,l.homeAction,v->l.homeAction=v);
+            else if(Variant.HOME)p.hint=current?"Home открывает Orbit.":"На этом телевизоре нельзя сменить главный экран из Orbit.";
+            choice(p,"Повторное нажатие Home",ACTIONS,l.homeAction,v->l.homeAction=v);
             p.add("Назад",a::pop);
         });
     }
     private void keys(){
-        e.show("Назначения кнопок","На главной удержание ОК всегда открывает действия плитки.",p->{
+        e.show("Назначения кнопок","На главной удерживайте ОК, чтобы открыть меню плитки.",p->{
             String[] keys=ACTIONS.clone();keys[0]="Как обычно";
             choice(p,"Меню",keys,l.menuAction,v->l.menuAction=v);
             choice(p,"Красная",keys,l.redAction,v->l.redAction=v);
@@ -257,7 +257,7 @@ final class Personalize {
         });
     }
     private void startTile(){
-        e.show("Стартовая плитка","При запуске выделится выбранная плитка. ОК откроет её.",p->{
+        e.show("Стартовая плитка","Эта плитка выделяется при запуске. Нажмите ОК, чтобы открыть её.",p->{
             Layout.Mode m=l.here();
             p.add(e.check(m.start.isEmpty()&&!l.restore)+"Первая плитка",()->{m.start=m.startRow="";l.restore=false;a.pop();});
             for(Home.Row row:a.home.build(l)) {

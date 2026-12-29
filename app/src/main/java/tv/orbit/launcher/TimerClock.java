@@ -165,7 +165,7 @@ public final class TimerClock {
                 try {a.startActivity(new Intent(action));return;}
                 catch(ActivityNotFoundException | SecurityException ignored) {}
             }
-            a.notice("Эти настройки недоступны на телевизоре.");
+            a.notice("Не удалось открыть настройки Android.");
         }
     }
     private static Uri packageUri(MainActivity a) {return Uri.parse("package:"+a.getPackageName());}
@@ -181,8 +181,8 @@ public final class TimerClock {
                 p.position=0;
             }
             boolean running=phase==Phase.RUNNING, expired=phase==Phase.EXPIRED;
-            p.hint=running?"Осталось · "+TimerState.badge(deadline,now()):
-                    expired?"Интервал завершён.":"Выберите интервал.";
+            p.hint=running?"Осталось "+TimerState.badge(deadline,now()):
+                    expired?"Время вышло.":"Выберите интервал.";
             if(running || expired) {
                 p.add("+5 мин",()->{
                     SharedPreferences s=prefs(a);
@@ -231,7 +231,7 @@ public final class TimerClock {
 
     private static void duration(MainActivity a) {
         int[] choices={5,10,15,30,60};
-        MainActivity.Page page=new MainActivity.Page("Длительность окна","Через сколько закрывается сигнал.",p->{
+        MainActivity.Page page=new MainActivity.Page("Длительность окна","Когда закрывается уведомление.",p->{
             for(int seconds:choices) {
                 p.add(option(seconds+" с",popupSeconds(a)==seconds),()->{
                     prefs(a).edit().putInt(POPUP_SECONDS,seconds).apply();a.pop();

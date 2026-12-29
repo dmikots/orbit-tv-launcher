@@ -426,7 +426,7 @@ public final class MainActivity extends Activity {
     void launch(TvApp app){
         if(!trackedLaunch(app.input?TARGET_INPUT:TARGET_APP,()->sources.launchApp(this,app)))unavailable();
     }
-    void unavailable(){notice("Не удалось открыть. Проверьте приложение на телевизоре.");refresh();}
+    void unavailable(){notice("Не удалось открыть выбранный пункт.");refresh();}
     void notice(String text){Toast.makeText(this,text,Toast.LENGTH_SHORT).show();}
     void toggle(Film film) {
         if(!home.saved.remove(film.id)) home.saved.add(film.id);
@@ -435,7 +435,7 @@ public final class MainActivity extends Activity {
     String saveLabel(Film film){return home.saved.contains(film.id)?"Убрать из «Моего»":"Сохранить в «Моё»";}
     void details(Film film) {
         OrbitMetrics.report(this,CONTENT_INFO_OPENED);
-        Page p=new Page(film.title,"Выберите сервис. Условия просмотра уточняйте в нём.",page->{
+        Page p=new Page(film.title,"Выберите сервис, чтобы проверить условия просмотра.",page->{
             for(ServiceLink link:film.services) {
                 String name=link.provider.name;
                 page.add(name,()->offer(film,link)).service=link;
@@ -473,13 +473,13 @@ public final class MainActivity extends Activity {
         closeMark(page);
     }
     void handoff(Page page,boolean success) {
-        if(!success) { notice("Не удалось открыть. Попробуйте QR-код."); return; }
+        if(!success) { notice("Не удалось открыть на телевизоре. Попробуйте QR-код."); return; }
         journey.launched(accessKey(page.film,page.service));
         handoffPage=page;
     }
     boolean canOpen(ServiceLink link) { return sources.canOpenOffer(link); }
     void offer(Film f,ServiceLink link) {
-        Page p=new Page(link.provider.name,"Общая отметка хранится на этом телевизоре 30 дней.",page->{
+        Page p=new Page(link.provider.name,"Отметка видна всем на этом телевизоре 30 дней.",page->{
             if(page.markMenu) {
                 for(AccessState.Mark value:AccessState.Mark.values())
                     page.add(value.label,()->saveMark(page,value));
@@ -504,7 +504,7 @@ public final class MainActivity extends Activity {
         p.qr=link.webUrl; p.film=f; p.service=link; push(p);
     }
     void apps() {
-        push(new Page("Все приложения","ОК открывает приложение. Удерживайте ОК, чтобы настроить ярлык.",page->{
+        push(new Page("Все приложения","Нажмите ОК, чтобы открыть приложение. Удерживайте ОК для настройки ярлыка.",page->{
             for(TvApp app:home.apps) page.add(app.label,()->launch(app),()->editor.quick(app.id)).app=app;
             page.add("Настроить экран",editor::start);
             page.add("Назад",this::pop);
@@ -523,7 +523,7 @@ public final class MainActivity extends Activity {
             if(query!=null) for(TvApp a:home.apps) if(norm(a.label).contains(term)) page.add(a.label,()->launch(a)).app=a;
             for(Film f:home.films) if((!saved||home.saved.contains(f.id))&&norm(f.title+" "+f.genre).contains(term))
                 page.add(f.title,()->details(f)).film=f;
-            if(page.entries.isEmpty()) page.hint=saved?"Пока пусто. Откройте фильм и выберите «Сохранить в Моё».":"Ничего не найдено";
+            if(page.entries.isEmpty()) page.hint=saved?"Откройте фильм, чтобы сохранить его в «Моё».":"Ничего не найдено";
             if(query!=null) page.add("Новый поиск",()->{pop();search();});
             page.add("Назад",this::pop);
         }));
@@ -613,7 +613,7 @@ public final class MainActivity extends Activity {
     void panel(Page p) {
         Stage s=stage;
         if(p instanceof AppTileActions.Panel) { AppTileActions.render(this,s,renderer,(AppTileActions.Panel)p);return; }
-        if(p.welcome!=null) { OrbitWelcome.render(this,s,p);return; }
+        if(p.welcome!=null) { OrbitWelcome.render(this,s,p,renderer);return; }
         if(p.wallpaperSaver!=null) { p.wallpaperSaver.render(s);return; }
         Entry selected=p.entry();
         Film film=p.film!=null?p.film:selected.film;

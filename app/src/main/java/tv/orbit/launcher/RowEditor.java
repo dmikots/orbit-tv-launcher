@@ -36,13 +36,13 @@ final class RowEditor {
 
     void apps(){
         if(e.draft.mode==1){
-            e.show("Приложения и входы","Выберите ярлык, затем его место на главной.",p->{
+            e.show("Приложения и входы","Выберите ярлык и его место на главной.",p->{
                 for(TvApp app:home.apps)p.add(label(app.id),()->e.positionFor(app.id,false)).app=app;
                 p.add("Готово",a::pop);
             });
             return;
         }
-        e.show("Приложения и входы","Выберите группу для настройки.",p->{
+        e.show("Приложения и входы","Выберите группу, которую хотите изменить.",p->{
             Set<String> keys=new LinkedHashSet<>();
             for(String key:mode().rows)if(Home.shortcuts(key))keys.add(key);
             keys.add("apps");keys.add("inputs");keys.addAll(mode().groups.keySet());
@@ -58,7 +58,7 @@ final class RowEditor {
     }
 
     private void hidden(){
-        e.show("Скрытые ряды","Можно вернуть ряд на прежнее место.",p->{
+        e.show("Скрытые ряды","В настройках ряда можно вернуть его на прежнее место.",p->{
             for(String key:mode().hiddenRows.keySet())p.add(name(key),()->row(key));
             p.add("Готово",a::pop);
         });
@@ -155,14 +155,14 @@ final class RowEditor {
                 }
             }
             if(key.startsWith("group:"))p.add("Удалить группу",()->e.confirm("Удалить группу?",
-                "Группа «"+name(key)+"» исчезнет из этого вида. Приложения останутся на телевизоре.",
+                "Группа «"+name(key)+"» исчезнет с главной в этом режиме. Приложения останутся на телевизоре.",
                 "Удалить",()->{GroupEdit.delete(m,key);a.pop();}));
             p.add("Готово",a::pop);
         });
     }
 
     private void sources(){
-        e.show("Источники","Этот выбор относится только к смешанному ряду.",p->{
+        e.show("Источники","Выберите сервисы для смешанного ряда.",p->{
             p.previewKey="mix";
             for(ServiceLink.Provider provider:ServiceLink.Provider.values()){
                 String key=provider.name();
@@ -182,7 +182,7 @@ final class RowEditor {
     }
     private void size(String row,String key) {
         boolean icon=!row.equals(key);
-        Page page=e.show(icon?"Размер значка":"Размер","Размер в текущем виде",p->{
+        Page page=e.show(icon?"Размер значка":"Размер","Размер в этой раскладке",p->{
             p.previewKey=row;
             if(icon)Widgets.mark(p,row,key,Math.max(0,ids(mode(),row,false).indexOf(key)));
             for(int i=0;i<SIZES.length;i++){
@@ -224,7 +224,7 @@ final class RowEditor {
             p.add("Добавить ярлыки",()->choose(key));
             if(!key.startsWith("group:") && (mode().groups.containsKey(key) || key.equals("apps")&&!mode().defaultPins))
                 p.add("Вернуть автоматический список",()->e.confirm("Вернуть автоматический список?",
-                    "Orbit снова выберет ярлыки и их порядок.","Вернуть",()->{
+                    "Orbit снова расставит ярлыки автоматически.","Вернуть",()->{
                         mode().groups.remove(key);
                         if(key.equals("apps")){mode().defaultPins=true;mode().pins.clear();}
                         p.position=0;a.draw();

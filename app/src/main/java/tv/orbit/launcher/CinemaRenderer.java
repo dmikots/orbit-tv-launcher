@@ -64,7 +64,7 @@ final class CinemaRenderer {
         int active=p.position<count?p.position:p.servicePosition;
         active=Math.max(0,Math.min(active,count-1));
         int first=Math.max(0,active-4);
-        s.text(count==0?"Пока нет доступных сервисов":"Где смотреть",LEFT,242,454,31,20+extra,FG,true);
+        s.text(count==0?"Пока нет вариантов просмотра":"Где смотреть",LEFT,242,454,31,20+extra,FG,true);
         for(int i=first;i<Math.min(count,first+5);i++) {
             Entry entry=p.entries.get(i);
             int position=i;
@@ -85,7 +85,7 @@ final class CinemaRenderer {
             if(a.canOpen(link)) action=link.provider==ServiceLink.Provider.START
                     ?"Открыть ссылку в START":"Открыть карточку в "+name;
             else if(a.home.installed(link)!=null) action="Открыть приложение "+name;
-            else action="Показать QR-код для телефона";
+            else action="Открыть на телефоне по QR-коду";
             s.text(action,LEFT,388,505,32,21+extra,FG,true);
             String status=status(a,film,link);
             if(status!=null) s.text(status,LEFT,422,503,24,16+extra,ON,true);
@@ -125,7 +125,7 @@ final class CinemaRenderer {
         String note=status(a,film,p.service);
         if(note!=null) s.text(note,LEFT,277,501,24,16+extra,ON,true);
         else if(a.journey.canAsk(a.accessKey(film,p.service)))
-            s.text("Можно отметить доступ для всех на этом ТВ",LEFT,277,500,24,16+extra,SUB,false);
+            s.text("Отметка будет видна всем на этом телевизоре",LEFT,277,500,24,16+extra,SUB,false);
         int top=p.entries.size()>4?307:317;
         int pitch=p.entries.size()>4?42:48;
         for(int i=0;i<p.entries.size();i++) {
@@ -134,12 +134,12 @@ final class CinemaRenderer {
     }
 
     private static void access(MainActivity a,Stage s,Page p,Film film,int extra) {
-        String title=film.series?"Как доступен сериал в ":"Как доступен фильм в ";
+        String title=film.series?"Как смотреть сериал в ":"Как смотреть фильм в ";
         s.text(title+p.service.provider.name+"?",LEFT,165,492,36,23+extra,FG,true);
         AccessState.Mark mark=a.mark(film,p.service);
         s.text(mark==null?"Пока нет отметки":"Вы отметили · "+mark.label,
                 LEFT,205,474,26,16+extra,mark==null?SUB:ON,true);
-        s.text("Отметку видят все на этом ТВ в течение 30 дней.",LEFT,232,498,25,16+extra,SUB,false);
+        s.text("Отметка видна на этом телевизоре 30 дней.",LEFT,232,498,25,16+extra,SUB,false);
         for(int i=0;i<p.entries.size();i++)
             button(s,p,i,LEFT,270+i*41,331,38,17+extra);
     }

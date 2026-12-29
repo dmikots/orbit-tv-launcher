@@ -34,6 +34,7 @@ public final class LiveGuideTest {
         keepsFailureCooldownBetweenVisits();
         backsOffRepeatedFailuresAndRecovers();
         filtersByTheRequestedLocalDay();
+        waitsForAllPartsOfLocalDay();
         keepsCachedScheduleBetweenVisits();
         System.out.println("LiveGuideTest passed");
     }
@@ -300,11 +301,15 @@ public final class LiveGuideTest {
             return LiveGuide.parse(xml(item("6091","20261229131000 +0000",
                 "20261229150000 +0000","События")),channel);
         })) {
+            assert !guide.loading("Россия 1",now,TimeZone.getTimeZone("UTC"));
+            assert !guide.loading("Неизвестный канал",now,TimeZone.getTimeZone("UTC"));
             guide.request("Россия 1");
             assert first.await(2,TimeUnit.SECONDS);
+            assert guide.loading("Россия 1",now,TimeZone.getTimeZone("UTC"));
             for(int i=0;i<10;i++)guide.request("Россия 1");
             assert updated.await(4,TimeUnit.SECONDS);
             assert attempts.get()==2;
+            assert !guide.loading("Россия 1",now,TimeZone.getTimeZone("UTC"));
             assert guide.current("Россия 1",now).now.title.equals("События");
         }
     }
@@ -379,6 +384,29 @@ public final class LiveGuideTest {
             assert guide.day(title,now,moscow).size()==1;
             assert guide.day(title,now,moscow).get(0).title.equals("01:30 в Москве");
         }
+    }
+
+    private static void waitsForAllPartsOfLocalDay() throws Exception {
+        CountDownLatch first=new CountDownLatch(1), done=new CountDownLatch(2), release=new CountDownLatch(1);
+        long now=1798549860000L;
+        TimeZone moscow=TimeZone.getTimeZone("Europe/Moscow");
+        String title="Россия 1 (+1)";
+        try(LiveGuide guide=new LiveGuide(Runnable::run,()->{first.countDown();done.countDown();},()->now,
+                (channel,date,timeout)->{
+            if(date.equals("20261228")) {
+                try { assert release.await(3,TimeUnit.SECONDS); }
+                catch(InterruptedException stopped){Thread.currentThread().interrupt();throw new java.io.IOException(stopped);}
+            }
+            return LiveGuide.parse(xml(item("5903",date+"223000 +0000",date+"230000 +0000","Передача")),channel);
+        })) {
+            guide.requestDay(title,now,moscow);
+            assert first.await(2,TimeUnit.SECONDS);
+            assert !guide.loading(title,now,TimeZone.getTimeZone("UTC"));
+            assert guide.loading(title,now,moscow);
+            release.countDown();
+            assert done.await(2,TimeUnit.SECONDS);
+            assert !guide.loading(title,now,moscow);
+        } finally {release.countDown();}
     }
 
     private static void keepsCachedScheduleBetweenVisits() throws Exception {
