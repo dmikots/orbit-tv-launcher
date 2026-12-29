@@ -229,7 +229,7 @@ final class Home {
         }
         index=Math.min(index,rows.size()-1);
         if(current.equals(PLAY_NEXT)) {
-            if(!continueWatchingLoaded && l.content) return;
+            if(!continueWatchingLoaded && l.playNext) return;
             select(rows.get(index),column(rows.get(index)));
             return;
         }

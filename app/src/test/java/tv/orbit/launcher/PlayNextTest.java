@@ -14,6 +14,8 @@ public final class PlayNextTest {
         assert entry(3, 500, -1) == null;
 
         for (int mode = 0; mode < Layout.NAMES.length; mode++) {
+            coldStart(mode, true, episode, film);
+            coldStart(mode, false, episode, film);
             Layout layout = new Layout();
             layout.mode = mode;
             Home home = new Home();
@@ -46,6 +48,31 @@ public final class PlayNextTest {
             assert !home.row().ids.isEmpty();
         }
         System.out.println("Play Next progress and home focus OK");
+    }
+
+    private static void coldStart(int mode, boolean content, ContinueWatching first, ContinueWatching selected) {
+        Layout layout = new Layout();
+        layout.mode = mode;
+        layout.content = content;
+        Home home = new Home();
+        home.current = Home.PLAY_NEXT;
+        home.focus.put(Home.PLAY_NEXT, selected.id);
+        home.columns.put(Home.PLAY_NEXT, 1);
+        home.update(layout);
+        assert home.current.equals(Home.PLAY_NEXT) : "Keep saved focus while loading Play Next";
+        home.continueWatching = Arrays.asList(first, selected);
+        home.continueWatchingLoaded = true;
+        home.update(layout);
+        assert home.row().key.equals(Home.PLAY_NEXT) && home.id().equals(selected.id);
+        home.continueWatching = Collections.emptyList();
+        home.update(layout);
+        assert !home.row().key.equals(Home.PLAY_NEXT) && home.row().ids.contains(home.id());
+
+        Home disabled = new Home();
+        disabled.current = Home.PLAY_NEXT;
+        layout.playNext = false;
+        disabled.update(layout);
+        assert !disabled.current.equals(Home.PLAY_NEXT) && disabled.row().ids.contains(disabled.id());
     }
 
     private static ContinueWatching entry(long id, long position, long duration) {

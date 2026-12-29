@@ -5,6 +5,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ProviderInfo;
 import android.content.pm.ResolveInfo;
@@ -107,8 +108,12 @@ public final class OrbitSources {
         }
         for (TvInputInfo input : inputs) {
             try {
-                if (!input.isPassthroughInput() || input.isHidden(context)) continue;
-                CharSequence label = input.loadCustomLabel(context);
+                if (!input.isPassthroughInput()) continue;
+                CharSequence label = null;
+                if (Build.VERSION.SDK_INT >= 24) {
+                    if (input.isHidden(context)) continue;
+                    label = input.loadCustomLabel(context);
+                }
                 if (label == null || label.length() == 0) label = input.loadLabel(context);
                 if (label == null || label.length() == 0) continue;
                 Uri uri = TvContract.buildChannelUriForPassthroughInput(input.getId());
@@ -121,11 +126,13 @@ public final class OrbitSources {
     }
 
     private void addInput(List<TvApp> apps, String id, String label, Drawable icon, Intent intent) {
+        int flags = PackageManager.MATCH_DEFAULT_ONLY;
+        if (Build.VERSION.SDK_INT >= 24) flags |= PackageManager.MATCH_SYSTEM_ONLY;
         try {
-            for (ResolveInfo match : pm.queryIntentActivities(intent,
-                    PackageManager.MATCH_DEFAULT_ONLY | PackageManager.MATCH_SYSTEM_ONLY)) {
+            for (ResolveInfo match : pm.queryIntentActivities(intent, flags)) {
                 ActivityInfo info = match.activityInfo;
                 if (!accessible(info)) continue;
+                if (Build.VERSION.SDK_INT < 24 && (info.applicationInfo.flags & ApplicationInfo.FLAG_SYSTEM) == 0) continue;
                 intent.setClassName(info.packageName, info.name);
                 apps.add(new TvApp("input/" + id, label, icon, true, true, intent));
                 break;

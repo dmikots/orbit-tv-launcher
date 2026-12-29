@@ -11,7 +11,6 @@ import android.view.inputmethod.*;
 import android.widget.*;
 import java.util.*;
 import java.util.concurrent.*;
-import java.util.function.IntConsumer;
 import tv.orbit.launcher.data.*;
 import tv.orbit.launcher.domain.*;
 
@@ -179,7 +178,7 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int request,int result,Intent data) {
         super.onActivityResult(request,result,data);
-        if(!appTiles.result(request,result))PhotoPicker.result(this,request,result,data);
+        if(!appTiles.result(request,result,data))PhotoPicker.result(this,request,result,data);
     }
     @Override protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
@@ -532,6 +531,8 @@ public final class MainActivity extends Activity {
         boolean phone;
         Entry(String name,Runnable run,Runnable hold) { this.name=name;this.run=run;this.hold=hold; }
     }
+    interface PointerSelection {void accept(int position);}
+
     static class Page {
         enum Kind { DEFAULT, SETTINGS_ROOT, HOME_LAYOUT }
         final ArrayList<Entry> entries=new ArrayList<>();
@@ -542,7 +543,7 @@ public final class MainActivity extends Activity {
         int position;
         final Fill fill;
         Step step;
-        IntConsumer pointerSelection;
+        PointerSelection pointerSelection;
         Runnable cancel;
         SearchScreen searchScreen;
         WallpaperSaver wallpaperSaver;

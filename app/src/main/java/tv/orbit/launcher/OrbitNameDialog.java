@@ -45,12 +45,14 @@ final class OrbitNameDialog {
         field.setHint("Название");field.setHintTextColor(SUB);field.setTextColor(FG);
         field.setTextSize(TypedValue.COMPLEX_UNIT_PX,px(20));
         field.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        field.setImeOptions(EditorInfo.IME_ACTION_DONE|EditorInfo.IME_FLAG_NO_EXTRACT_UI|EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
+        int imeOptions=EditorInfo.IME_ACTION_DONE|EditorInfo.IME_FLAG_NO_EXTRACT_UI;
+        if(android.os.Build.VERSION.SDK_INT>=26)imeOptions|=EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING;
+        field.setImeOptions(imeOptions);
         field.setFilters(new InputFilter[]{new InputFilter.LengthFilter(36)});
         field.setText(value);
         body.addView(field,-1,px(54));
         LinearLayout actions=new LinearLayout(a);
-        actions.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);
+        actions.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);
         TextView cancel=button("Отмена"),ok=button("Готово");
         actions.addView(cancel,px(116),px(40));
         actions.addView(ok,px(116),px(40));

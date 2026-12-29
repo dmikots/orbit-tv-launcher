@@ -6,11 +6,16 @@ import static tv.orbit.launcher.AppActionModel.Deletion.*;
 
 public final class AppTileActionsTest {
     public static void main(String[] args) {
-        assert AppActionModel.deletion(true,false,false,true)==PROTECTED;
-        assert AppActionModel.deletion(false,true,false,true)==PROTECTED;
-        assert AppActionModel.deletion(false,false,true,true)==RESTRICTED;
-        assert AppActionModel.deletion(false,false,false,false)==UNAVAILABLE;
-        assert AppActionModel.deletion(false,false,false,true)==AVAILABLE;
+        for(int mask=0;mask<32;mask++) {
+            boolean owner=(mask&1)!=0, system=(mask&2)!=0, restricted=(mask&4)!=0;
+            boolean uninstall=(mask&8)!=0, settings=(mask&16)!=0;
+            AppActionModel.Deletion route=AppActionModel.deletion(owner,system,restricted,uninstall,settings);
+            if(owner)assert route==PROTECTED;
+            else if(restricted)assert route==RESTRICTED;
+            else if(!system && uninstall)assert route==AVAILABLE;
+            else if(settings)assert route==DETAILS;
+            else assert route==(system?PROTECTED:UNAVAILABLE);
+        }
         assert AppActionModel.popupPosition(0,1,0,3)==1;
         assert AppActionModel.popupPosition(1,0,1,3)==1;
         assert AppActionModel.popupPosition(0,-1,0,3)==0;

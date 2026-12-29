@@ -14,10 +14,12 @@ import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
+import android.content.pm.PackageInstaller;
 import android.content.pm.ResolveInfo;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.UserManager;
+import android.provider.Settings;
 import java.util.ArrayList;
 import java.util.List;
 import tv.orbit.launcher.AppActionModel.Deletion;
@@ -25,7 +27,7 @@ import tv.orbit.launcher.MainActivity.Page;
 import tv.orbit.launcher.data.TvApp;
 
 final class AppTileActions {
-    private static final int REQUEST_DELETE=7143;
+    private static final int REQUEST_DELETE=7143, REQUEST_DETAILS=7144;
     private static final String PENDING="appTileUninstall";
     private static final int SYSTEM=ApplicationInfo.FLAG_SYSTEM|ApplicationInfo.FLAG_UPDATED_SYSTEM_APP;
     private static final int PANEL_Y=480;
@@ -57,7 +59,8 @@ final class AppTileActions {
         Panel(AppTileActions actions,String label,Selection selected,String id,boolean movable,Deletion deletion){
             super(label,"",p->{
                 if(movable)p.add(MOVE,()->actions.move(selected,id));
-                if(deletion==Deletion.AVAILABLE)p.add(DELETE,()->actions.delete(selected));
+                if(deletion==Deletion.AVAILABLE)p.add(DELETE,()->actions.manage(selected,deletion));
+                else if(deletion==Deletion.DETAILS)p.add("Сведения в Android",()->actions.manage(selected,deletion));
                 p.add(MORE,()->actions.more(selected,id));
             });
             this.movable=movable;
@@ -108,42 +111,58 @@ final class AppTileActions {
             UserManager users=(UserManager)host.getSystemService(Context.USER_SERVICE);
             boolean restricted=users!=null && (users.hasUserRestriction(UserManager.DISALLOW_UNINSTALL_APPS) ||
                 users.hasUserRestriction(UserManager.DISALLOW_APPS_CONTROL));
-            Intent intent=systemDeleteIntent(pm,packageName);
-            return new Removal(AppActionModel.deletion(owner,(app.flags&SYSTEM)!=0,restricted,intent!=null),intent);
+            boolean system=(app.flags&SYSTEM)!=0;
+            Intent delete=null, details=null;
+            if(!owner && !restricted) {
+                if(!system) {
+                    delete=systemIntent(pm,packageName,Intent.ACTION_DELETE);
+                    if(delete==null)delete=systemIntent(pm,packageName,Intent.ACTION_UNINSTALL_PACKAGE);
+                }
+                if(delete==null)details=systemIntent(pm,packageName,Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+            }
+            Deletion route=AppActionModel.deletion(owner,system,restricted,delete!=null,details!=null);
+            return new Removal(route,delete!=null?delete:details);
         } catch(PackageManager.NameNotFoundException | RuntimeException unavailable) {
             return new Removal(Deletion.UNAVAILABLE,null);
         }
     }
 
-    private static Intent systemDeleteIntent(PackageManager pm,String packageName) {
-        Intent intent=new Intent(Intent.ACTION_DELETE,Uri.fromParts("package",packageName,null));
+    private static Intent systemIntent(PackageManager pm,String packageName,String action) {
+        Intent intent=new Intent(action,Uri.fromParts("package",packageName,null));
         for(ResolveInfo match:pm.queryIntentActivities(intent,PackageManager.MATCH_DEFAULT_ONLY)) {
             ActivityInfo info=match.activityInfo;
             if(info!=null && info.exported && info.applicationInfo!=null && (info.applicationInfo.flags&SYSTEM)!=0) {
-                return intent.setComponent(new ComponentName(info.packageName,info.name))
-                    .putExtra(Intent.EXTRA_RETURN_RESULT,true);
+                return intent.setComponent(new ComponentName(info.packageName,info.name));
             }
         }
         return null;
     }
 
-    private void delete(Selection selected) {
+    private void manage(Selection selected,Deletion requested) {
         Removal removal=removal(selected.packageName);
-        if(removal.status!=Deletion.AVAILABLE){host.notice(removal.status.note);return;}
-        OrbitMetrics.report(host,APP_TILE_ACTION,APP_ACTION_REMOVE);
+        if(removal.status!=requested || removal.intent==null) {
+            host.pop();
+            host.notice("Доступные действия изменились. Откройте меню ещё раз.");
+            return;
+        }
+        boolean details=requested==Deletion.DETAILS;
+        if(!details) {
+            removal.intent.putExtra(Intent.EXTRA_RETURN_RESULT,true);
+            OrbitMetrics.report(host,APP_TILE_ACTION,APP_ACTION_REMOVE);
+        }
         host.pop();
         uninstalling=selected;
         try {
-            host.startActivityForResult(removal.intent,REQUEST_DELETE);
+            host.startActivityForResult(removal.intent,details?REQUEST_DETAILS:REQUEST_DELETE);
         } catch(RuntimeException failure) {
             uninstalling=null;
-            OrbitMetrics.report(host,APP_UNINSTALL_RESULT,OUTCOME_FAILED);
-            host.notice("Не удалось открыть окно удаления.");
+            if(!details)OrbitMetrics.report(host,APP_UNINSTALL_RESULT,OUTCOME_FAILED);
+            host.notice(details?"Не удалось открыть настройки приложения.":"Не удалось открыть окно удаления.");
         }
     }
 
-    boolean result(int request,int result) {
-        if(request!=REQUEST_DELETE)return false;
+    boolean result(int request,int result,Intent data) {
+        if(request!=REQUEST_DELETE && request!=REQUEST_DETAILS)return false;
         Selection selected=uninstalling;
         uninstalling=null;
         if(selected==null)return true;
@@ -157,10 +176,14 @@ final class AppTileActions {
             focusNeighbor(selected);
             host.draw();
             host.refresh();
-        } else {
-            boolean cancelled=result==Activity.RESULT_CANCELED;
-            OrbitMetrics.report(host,APP_UNINSTALL_RESULT,cancelled?OUTCOME_CANCELLED:OUTCOME_FAILED);
-            if(!cancelled)host.notice("Не удалось удалить приложение.");
+        } else if(request==REQUEST_DELETE) {
+            // Some TV uninstallers return RESULT_FIRST_USER even for Cancel.
+            // Report only an explicit outcome. Android already shows its own errors.
+            int status=data==null?-1:data.getIntExtra(PackageInstaller.EXTRA_STATUS,-1);
+            if(result==Activity.RESULT_CANCELED || status==PackageInstaller.STATUS_FAILURE_ABORTED)
+                OrbitMetrics.report(host,APP_UNINSTALL_RESULT,OUTCOME_CANCELLED);
+            else if(status>=PackageInstaller.STATUS_FAILURE)
+                OrbitMetrics.report(host,APP_UNINSTALL_RESULT,OUTCOME_FAILED);
         }
         return true;
     }
@@ -223,7 +246,7 @@ final class AppTileActions {
         int index=0;
         if(page.movable)button(s,page,index++,286,171);
         else disabled(s,renderer,MOVE,"Некуда переместить",286,171);
-        if(page.deletion==Deletion.AVAILABLE)button(s,page,index++,467,234);
+        if(page.deletion==Deletion.AVAILABLE || page.deletion==Deletion.DETAILS)button(s,page,index++,467,234);
         else disabled(s,renderer,DELETE,page.deletion.note,467,234);
         button(s,page,index,711,190);
     }

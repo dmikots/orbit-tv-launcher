@@ -152,7 +152,7 @@ final class Stage extends FrameLayout {
             TextView v = new TextView(getContext());
             v.setIncludeFontPadding(false);
             v.setEllipsize(TextUtils.TruncateAt.END);
-            v.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);
+            v.setBreakStrategy(android.graphics.text.LineBreaker.BREAK_STRATEGY_SIMPLE);
             labels.add(v);
         }
         TextView v = place(labels.get(nLabels++),x,y,w,h);

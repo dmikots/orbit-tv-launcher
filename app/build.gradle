@@ -10,8 +10,8 @@ android {
         applicationId 'tv.orbit.launcher'
         minSdk 23
         targetSdk 35
-        versionCode 3
-        versionName '1.0.0-rc1'
+        versionCode 4
+        versionName '1.0.0'
     }
     buildFeatures {
         buildConfig true
@@ -36,6 +36,16 @@ android {
         noCompress += 'mp4'
     }
 }
+
+// Include the notices in every APK, including builds made directly from source.
+def bundledNotices = tasks.register('bundleNotices', Sync) {
+    from(rootDir) {
+        include 'THIRD_PARTY_NOTICES.md', 'LICENSE', 'licenses/Apache-2.0.txt'
+    }
+    into layout.buildDirectory.dir('generated/orbit/notices')
+}
+android.sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/orbit/notices'))
+tasks.named('preBuild').configure { dependsOn bundledNotices }
 
 dependencies {
     implementation files('../libs/core-3.5.3.jar')

@@ -115,10 +115,26 @@ final class Personalize {
                 status+=".";
             } else if(a.weather.loading(l.weatherCity))status="Загрузка погоды…";
             else status="Погода пока недоступна.";
-            p.hint=status+" Данные Open-Meteo.";
+            p.hint=status+" Данные Open-Meteo.com.";
             toggle(p,"Показывать на главной",l.weatherEnabled,()->l.weatherEnabled=!l.weatherEnabled);
             p.add("Город   ·   "+l.weatherCity.name,this::weatherCities);
+            p.add("Источник   ·   Open-Meteo.com",()->weatherLink("https://open-meteo.com/"));
+            p.add("Лицензия   ·   CC BY 4.0",()->weatherLink("https://creativecommons.org/licenses/by/4.0/"));
         });
+    }
+    private void weatherLink(String url) {
+        try {
+            Intent view=new Intent(Intent.ACTION_VIEW,android.net.Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE);
+            ResolveInfo target=a.getPackageManager().resolveActivity(view,android.content.pm.PackageManager.MATCH_DEFAULT_ONLY);
+            if(target==null || target.activityInfo==null ||
+                    "com.android.tv.frameworkpackagestubs".equals(target.activityInfo.packageName)) {
+                a.notice("Откройте ссылку на телефоне. На телевизоре нет браузера.");
+                return;
+            }
+            a.startActivity(view);
+        } catch(RuntimeException unavailable) {
+            a.notice("Нет браузера. Откройте на телефоне "+url);
+        }
     }
     private void weatherCities(){
         e.show("Город для погоды","Выберите город или найдите его по названию.",p->{

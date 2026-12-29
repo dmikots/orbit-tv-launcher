@@ -217,6 +217,9 @@ final class HomeRenderer {
         if(fit==null)return;
         float citySize=textSize*fit.cityWidth/cityWidth;
         if(citySize<14+extra)fit=WeatherHeader.fit(navRight,timerLeft,tempWidth,0,0);
+        float creditWidth=Math.max(112+extra*9,timerLeft-12-fit.left);
+        s.label("Open-Meteo.com",timerLeft-12-creditWidth,53,creditWidth,19,13+extra,SUB,false,1,true);
+        s.textShadow(3f,0xdd000000);
         s.icon(new WeatherMark(reading.type,FG),fit.left,28,WeatherHeader.ICON);
         int x=fit.left+WeatherHeader.ICON+WeatherHeader.GAP;
         s.text(temperature,x,19,tempWidth,38,tempSize,FG,true);

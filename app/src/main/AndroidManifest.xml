@@ -9,6 +9,8 @@
 
     <queries>
         <intent><action android:name="android.intent.action.DELETE"/><data android:scheme="package"/></intent>
+        <intent><action android:name="android.intent.action.UNINSTALL_PACKAGE"/><data android:scheme="package"/></intent>
+        <intent><action android:name="android.settings.APPLICATION_DETAILS_SETTINGS"/><data android:scheme="package"/></intent>
         <intent><action android:name="android.settings.HOME_SETTINGS"/></intent>
         <intent><action android:name="android.intent.action.OPEN_DOCUMENT"/><data android:mimeType="image/*"/></intent>
         <intent><action android:name="android.intent.action.GET_CONTENT"/><data android:mimeType="image/*"/></intent>

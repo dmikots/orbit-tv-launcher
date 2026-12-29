@@ -25,21 +25,27 @@ final class PhotoPicker {
     private static Intent content() {
         return new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*");
     }
+    private static boolean canPick(MainActivity a,Intent intent) {
+        android.content.ComponentName target=intent.resolveActivity(a.getPackageManager());
+        // Android TV may route documents to a placeholder even when Photos works.
+        return target!=null && !"com.android.tv.frameworkpackagestubs".equals(target.getPackageName());
+    }
     static boolean available(MainActivity a) {
-        return document().resolveActivity(a.getPackageManager())!=null ||
-                content().resolveActivity(a.getPackageManager())!=null;
+        return canPick(a,document()) || canPick(a,content());
     }
     static void open(MainActivity a) {
-        if(a.editor==null || a.editor.draft==null) return;
-        drafts.put(a,a.editor.draft);
-        try {
-            a.startActivityForResult(document(),REQUEST);
-        } catch(ActivityNotFoundException | SecurityException first) {
-            try {a.startActivityForResult(content(),REQUEST);}
-            catch(ActivityNotFoundException | SecurityException second) {
-                drafts.remove(a);a.notice("Не удалось открыть выбор фото.");
+        if(a.editor==null || a.editor.draft==null)return;
+        for(Intent picker:new Intent[]{document(),content()}) {
+            if(!canPick(a,picker))continue;
+            try {
+                drafts.put(a,a.editor.draft);
+                a.startActivityForResult(picker,REQUEST);
+                return;
+            } catch(ActivityNotFoundException | SecurityException unavailable) {
+                drafts.remove(a);
             }
         }
+        a.notice("Не удалось открыть выбор фото.");
     }
     private static File folder(MainActivity a) {return new File(a.getFilesDir(),"photos");}
     static void result(MainActivity a,int request,int result,Intent data) {

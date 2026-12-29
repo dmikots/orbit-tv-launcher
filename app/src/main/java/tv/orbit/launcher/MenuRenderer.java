@@ -173,6 +173,11 @@ final class MenuRenderer {
 
         String title=previewTitle(p,name);
         String hint=p.hint;
+        if(name.equals("Выбрать фотографию"))hint="Выберите фото для фона главного экрана.";
+        if(p.name.equals("Погода")) {
+            if(name.startsWith("Источник"))hint="https://open-meteo.com/\nГрадусы округлены, описание переведено.";
+            if(name.startsWith("Лицензия"))hint="https://creativecommons.org/licenses/by/4.0/";
+        }
         if(!p.widgetRow.isEmpty()) {
             if(p.name.equals("Добавить кнопку"))hint="ОК — добавить, Назад — отменить.";
             else if(p.name.equals("Верхнее меню"))hint="ОК — настроить выбранную кнопку.";

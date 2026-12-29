@@ -6,17 +6,19 @@ import java.util.List;
 
 final class AppActionModel {
     enum Deletion {
-        AVAILABLE(""), PROTECTED("Защищено Android"), RESTRICTED("Запрещено настройками"),
+        AVAILABLE(""), DETAILS(""), PROTECTED("Защищено Android"), RESTRICTED("Запрещено настройками"),
         UNAVAILABLE("Удаление недоступно");
 
         final String note;
         Deletion(String note){this.note=note;}
     }
 
-    static Deletion deletion(boolean ownOrHome,boolean system,boolean restricted,boolean hasHandler) {
-        if(ownOrHome || system)return Deletion.PROTECTED;
+    static Deletion deletion(boolean ownOrHome,boolean system,boolean restricted,boolean canDelete,boolean canManage) {
+        if(ownOrHome)return Deletion.PROTECTED;
         if(restricted)return Deletion.RESTRICTED;
-        return hasHandler?Deletion.AVAILABLE:Deletion.UNAVAILABLE;
+        if(!system && canDelete)return Deletion.AVAILABLE;
+        if(canManage)return Deletion.DETAILS;
+        return system?Deletion.PROTECTED:Deletion.UNAVAILABLE;
     }
 
     static int popupPosition(int position,int x,int y,int count) {
