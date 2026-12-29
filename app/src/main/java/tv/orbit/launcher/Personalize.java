@@ -8,19 +8,19 @@ import tv.orbit.launcher.MainActivity.Page;
 
 final class Personalize {
     private static final String HOME_DIM="Затемнение главной";
-    static final String APP_CELLS="Фон приложений", CHANNEL_CELLS="Фон телеканалов";
+    static final String APP_CELLS="Фон приложений";
     private final Editor e;
     private final MainActivity a;
     private final Layout l;
     Personalize(Editor editor) { e=editor; a=e.a; l=e.draft; }
     interface Pick { void set(int index); }
     private void choice(Page page,String title,String[] names,int current,Pick pick) {
-        choice(page,title,names,current,pick,null,null);
+        choice(page,title,names,current,pick,null);
     }
-    private void choice(Page page,String title,String[] names,int current,Pick pick,CellAppearance.Kind cells,int[] cellLevels) {
+    private void choice(Page page,String title,String[] names,int current,Pick pick,int[] cellLevels) {
         boolean wallpaper=title.equals("Обои");
         boolean motion=title.equals("Движение");
-        String displayedValue=cells!=null && current==0?names[current].substring(names[current].lastIndexOf(' ')+1):names[current];
+        String displayedValue=cellLevels!=null && current==0?names[current].substring(names[current].lastIndexOf(' ')+1):names[current];
         page.add(title+"   ·   "+displayedValue,()->{
             Page options=new Page(title,"",p->{
                 if(wallpaper) {
@@ -34,7 +34,7 @@ final class Personalize {
                     p.hint=p.position==0
                         ?"Заставка запускается вручную. Нажмите ОК, чтобы сохранить."
                         :"Заставка включится после паузы на главной. Нажмите ОК, чтобы сохранить.";
-                } else if(cells!=null) {
+                } else if(cellLevels!=null) {
                     p.hint="ОК сохраняет выбор. Назад отменяет предпросмотр.";
                 } else {
                     p.hint="Стрелки меняют предпросмотр. Нажмите ОК, чтобы сохранить.";
@@ -46,7 +46,6 @@ final class Personalize {
             });
             options.preview=true;
             options.previewChoice=true;
-            options.cellPreview=cells;
             options.cellLevels=cellLevels;
             options.wallpaperLoopPreview=wallpaper || (motion && LoopScenes.isVideo(l.wallpaper));
             options.position=current;
@@ -76,16 +75,14 @@ final class Personalize {
         e.show("Оформление","",p->{
             p.add("Обои и движение",this::wall);
             p.add("Плитки и подписи",this::tiles);
-            transparency(p,CellAppearance.Kind.APPS);
-            transparency(p,CellAppearance.Kind.CHANNELS);
+            transparency(p);
             p.add("Верхнее меню",()->Widgets.navigation(e));
             p.add("Часы и погода",this::header);
         });
     }
-    private void transparency(Page page,CellAppearance.Kind kind) {
-        boolean apps=kind==CellAppearance.Kind.APPS;
-        int base=apps?(l.mode==1?CellAppearance.APP_GRID:CellAppearance.APP_SHELF):CellAppearance.CHANNEL;
-        int current=apps?l.appTransparency:l.channelTransparency;
+    private void transparency(Page page) {
+        int base=l.mode==1?CellAppearance.APP_GRID:CellAppearance.APP_SHELF;
+        int current=l.appTransparency;
         int[] values=CellAppearance.OPTIONS;
         if(current!=CellAppearance.DEFAULT && Arrays.binarySearch(values,current)<0) {
             values=Arrays.copyOf(values,values.length+1);
@@ -96,9 +93,8 @@ final class Personalize {
         String[] names=new String[levels.length];
         names[0]="По умолчанию   ·   "+CellAppearance.percent(base)+"%";
         for(int i=1;i<levels.length;i++)names[i]=levels[i]+"%";
-        choice(page,apps?APP_CELLS:CHANNEL_CELLS,names,Arrays.binarySearch(levels,current),i->{
-            if(apps)l.appTransparency=levels[i];else l.channelTransparency=levels[i];
-        },kind,levels);
+        choice(page,APP_CELLS,names,Arrays.binarySearch(levels,current),
+            i->l.appTransparency=levels[i],levels);
     }
     private void header() {
         e.show("Часы и погода","",p->{

@@ -168,7 +168,7 @@ final class Widgets {
     private static void addTop(Editor e,boolean quick,boolean fromList) {
         Page page=e.show("Добавить кнопку","В верхнее меню",p->{
             List<String> nav=e.draft.nav;
-            Set<String> choices=new LinkedHashSet<>(Arrays.asList("home","search","saved","watch","all","livetv","inputs"));
+            Set<String> choices=new LinkedHashSet<>(Arrays.asList("home","search","saved","watch","all","inputs"));
             for(TvApp app:e.home.apps)choices.add(app.id);
             choices.removeAll(nav);
             p.widgetRow="";p.widgetId="";e.moving=null;

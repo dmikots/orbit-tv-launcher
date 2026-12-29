@@ -382,12 +382,6 @@ public final class MainActivity extends Activity {
             case "search": search();break;
             case "settings": case "edit": editor.start();break;
             case "all": apps();break;
-            case "livetv":
-                startActivity(new Intent(this,LiveTvActivity.class)
-                    .putExtra(LiveTvActivity.AIR_MOUSE,layout.airMouse)
-                    .putExtra(LiveTvActivity.LARGE_TEXT,layout.largeText)
-                    .putExtra(LiveTvActivity.CELL_TRANSPARENCY,layout.channelTransparency));
-                break;
             default:
                 ContinueWatching resume=home.continuation(id);
                 if(resume!=null) {
@@ -406,7 +400,6 @@ public final class MainActivity extends Activity {
             case "home": return SCREEN_HOME;
             case "search": return SCREEN_SEARCH;
             case "all": return SCREEN_APPS;
-            case "livetv": return SCREEN_LIVE;
             case "timer": return SCREEN_TIMER;
             case "settings": return SCREEN_SETTINGS;
             default: return SCREEN_CUSTOM;
@@ -554,7 +547,6 @@ public final class MainActivity extends Activity {
         SearchScreen searchScreen;
         WallpaperSaver wallpaperSaver;
         OrbitWelcome.Screen welcome;
-        CellAppearance.Kind cellPreview;
         int[] cellLevels;
         int servicePosition;
         boolean preview, previewChoice, markMenu, restoreMarkFocus, largeQr, phoneOnly, wallpaperLoopPreview, qrMetricLogged;

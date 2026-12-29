@@ -11,7 +11,7 @@ final class WidgetOrder {
         return n;
     }
     static void insert(Layout layout,String id){
-        if(!fixed(id) && !layout.nav.contains(id))layout.nav.add(limit(layout),id);
+        if(!fixed(id) && !Layout.legacyTvId(id) && !layout.nav.contains(id))layout.nav.add(limit(layout),id);
     }
     static boolean move(Layout layout,String id,int step){
         int index=layout.nav.indexOf(id);

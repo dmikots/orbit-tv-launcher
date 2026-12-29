@@ -2,14 +2,6 @@ package tv.orbit.launcher;
 
 public final class PublicModelTests {
     public static void main(String[] args) throws Exception {
-        assert !LiveChannels.ALL.isEmpty();
-        for (LiveChannels.Channel channel : LiveChannels.ALL) {
-            assert channel.stream == null;
-            assert channel.website.startsWith("https://");
-        }
-        assert LiveChannels.isPublicHls("https://example.org/live/index.m3u8");
-        assert !LiveChannels.isPublicHls("http://example.org/live/index.m3u8");
-        assert !LiveChannels.isPublicHls("https://example.org/live/index.m3u8?temporary=1");
         tv.orbit.launcher.AirCursorTest.main(args);
         tv.orbit.launcher.AirPointerTest.main(args);
         tv.orbit.launcher.AppTileActionsTest.main(args);
@@ -22,7 +14,6 @@ public final class PublicModelTests {
         tv.orbit.launcher.LayoutAutosaveTest.main(args);
         tv.orbit.launcher.LayoutModelTest.main(args);
         tv.orbit.launcher.LayoutTest.main(args);
-        tv.orbit.launcher.LiveGuideTest.main(args);
         tv.orbit.launcher.LiveTvLayoutTest.main(args);
         tv.orbit.launcher.LoopPreviewTimingTest.main(args);
         tv.orbit.launcher.LoopScenesTest.main(args);

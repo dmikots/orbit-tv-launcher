@@ -39,6 +39,23 @@ public final class LayoutModelTest {
         l.wrap=true;h.update(l);
         h.select(h.rows.get(0),0);
         check(h.move(-1,0) && h.id().equals("settings"),"top wrap");
+        emptyHomeNavigation();
         System.out.println("Layout model OK");
+    }
+
+    private static void emptyHomeNavigation() {
+        Home home = new Home();
+        Layout noContent = new Layout();
+        noContent.content = false;
+        noContent.here().showApps = false;
+        home.update(noContent);
+        assert home.row().key.equals("apps");
+        assert home.row().ids.equals(Collections.singletonList("all"));
+        assert !home.move(0, 1);
+        for (int mode = 0; mode < Layout.NAMES.length; mode++) {
+            noContent.mode = mode;
+            home.update(noContent);
+            assert home.rows.stream().noneMatch(r -> r.key.equals("footer") || r.ids.contains("edit"));
+        }
     }
 }

@@ -40,7 +40,7 @@ final class Layout {
     final Map<String,String> navNames=new LinkedHashMap<>();
     static String styleKey(String row,String id) {return row+"|"+id;}
     static String styleKey(String row,int column) {return row+"|"+column;}
-    final List<String> nav=new ArrayList<>(Arrays.asList("home","search","all","livetv","timer","settings"));
+    final List<String> nav=new ArrayList<>(Arrays.asList("home","search","all","timer","settings"));
     final Mode[] modes = {new Mode(), new Mode(), new Mode()};
     boolean airMouse = true;
     int appTransparency=CellAppearance.DEFAULT, channelTransparency=CellAppearance.DEFAULT;
@@ -146,23 +146,18 @@ final class Layout {
         for(Map.Entry<String,String> e:navNames.entrySet()) {w.put(e.getKey());w.put(e.getValue());}
         int customSizes=0;
         for(Style style:styles.values())if(style.buttonSize!=1)customSizes++;
-        // The extended format distinguishes an intentionally hidden Live TV tab from a legacy layout.
         boolean transparency=appTransparency!=CellAppearance.DEFAULT || channelTransparency!=CellAppearance.DEFAULT;
         boolean separatePlayNext=playNext!=content;
-        boolean extended=!airMouse || !weatherEnabled || weatherCity!=WeatherCity.MOSCOW || !nav.contains("livetv")
-            || transparency || separatePlayNext;
-        if(customSizes>0 || screensaverMinutes!=0 || extended) {
-            w.put(customSizes);
-            for(Map.Entry<String,Style> e:styles.entrySet())if(e.getValue().buttonSize!=1) {
-                w.put(e.getKey());w.put(e.getValue().buttonSize);
-            }
+        // Older readers treat a short V2 layout as predating the built-in TV tab and add it back.
+        w.put(customSizes);
+        for(Map.Entry<String,Style> e:styles.entrySet())if(e.getValue().buttonSize!=1) {
+            w.put(e.getKey());w.put(e.getValue().buttonSize);
         }
-        if(screensaverMinutes!=0 || extended) w.put(screensaverMinutes);
-        if(extended) {
-            w.put(airMouse);w.put(weatherEnabled);
-            w.put(weatherCity.name);w.put(weatherCity.area);
-            w.put(weatherCity.latitude);w.put(weatherCity.longitude);
-        }
+        w.put(screensaverMinutes);
+        w.put(airMouse);w.put(weatherEnabled);
+        w.put(weatherCity.name);w.put(weatherCity.area);
+        w.put(weatherCity.latitude);w.put(weatherCity.longitude);
+        // Keep the legacy channel transparency value in its original field.
         if(transparency || separatePlayNext) {w.put(appTransparency);w.put(channelTransparency);}
         if(separatePlayNext)w.put(playNext);
         return w.out.toString();
@@ -226,13 +221,11 @@ final class Layout {
                 } catch(IllegalArgumentException ignored) {
                     // Invalid coordinates do not affect the rest of the saved layout.
                 }
-            } else if(!l.nav.contains("livetv")) {
-                int apps=l.nav.indexOf("all");
-                l.nav.add(apps<0?WidgetOrder.limit(l):apps+1,"livetv");
             }
             if(r.pos<data.length()) {l.appTransparency=CellAppearance.normalized(r.number());l.channelTransparency=CellAppearance.normalized(r.number());}
             l.playNext=r.pos<data.length()?r.bool():l.content;
             if(r.pos!=data.length()) throw new IllegalArgumentException();
+            l.removeLegacyTv();
             return l;
         } catch(IllegalArgumentException ex) {return new Layout();}
     }
@@ -241,9 +234,52 @@ final class Layout {
     }
     void ensureNav() {
         Set<String> seen=new LinkedHashSet<>();
-        for(String id:nav) if(id!=null && !id.isEmpty() && !id.equals("settings") && !id.equals("timer")) seen.add(id);
+        for(String id:nav) if(id!=null && !id.isEmpty() && !WidgetOrder.fixed(id) && !legacyTvId(id)) seen.add(id);
         nav.clear();nav.addAll(seen);nav.add("timer");nav.add("settings");
     }
+
+    static boolean legacyTvId(String id) {return "livetv".equals(id) || "input/live".equals(id);}
+
+    private static boolean legacyTvReference(String key,char separator) {
+        if(legacyTvId(key))return true;
+        int split=key.indexOf(separator);
+        // A group or Android TV recommendation row has a colon in its own ID.
+        if(separator==':' && (key.startsWith("group:") || key.startsWith("channel:")))
+            split=key.indexOf(separator,split+1);
+        return split>=0 && (legacyTvId(key.substring(0,split)) || legacyTvId(key.substring(split+1)));
+    }
+
+    private static void removeLegacyTvIds(Collection<String> ids) {
+        for(Iterator<String> it=ids.iterator();it.hasNext();)
+            if(legacyTvId(it.next()))it.remove();
+    }
+
+    private static void removeLegacyTvReferences(Collection<String> keys,char separator) {
+        for(Iterator<String> it=keys.iterator();it.hasNext();)
+            if(legacyTvReference(it.next(),separator))it.remove();
+    }
+
+    private void removeLegacyTv() {
+        removeLegacyTvIds(navNames.keySet());
+        removeLegacyTvReferences(styles.keySet(),'|');
+        for(Mode m:modes) {
+            removeLegacyTvIds(m.rows);
+            for(int i=0;i<m.slots.size();i++)
+                if(legacyTvId(m.slots.get(i)))m.slots.set(i,"");
+            removeLegacyTvIds(m.pins);
+            removeLegacyTvIds(m.hide);
+            removeLegacyTvReferences(m.excluded,':');
+            removeLegacyTvReferences(m.series,':');
+            removeLegacyTvIds(m.groups.keySet());
+            for(List<String> items:m.groups.values())removeLegacyTvIds(items);
+            removeLegacyTvIds(m.names.keySet());
+            removeLegacyTvIds(m.sizes.keySet());
+            removeLegacyTvIds(m.hiddenRows.keySet());
+            if(legacyTvId(m.start))m.start=m.startRow="";
+            else if(legacyTvId(m.startRow))m.startRow="";
+        }
+    }
+
     String encodeLegacy() {
         StringBuilder b = new StringBuilder("v1");
         b.append(FIELD).append(mode).append(FIELD).append(content).append(FIELD).append(clock)
@@ -290,6 +326,7 @@ final class Layout {
                 if(m.showApps && !m.rows.contains("apps")) m.rows.add("apps");
                 if(!m.defaultPins) m.groups.put("apps",new ArrayList<>(m.pins));
             }
+            l.removeLegacyTv();
         } catch (IllegalArgumentException ex) { return new Layout(); }
         return l;
     }

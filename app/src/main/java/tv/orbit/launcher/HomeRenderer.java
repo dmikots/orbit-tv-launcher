@@ -23,7 +23,7 @@ final class HomeRenderer {
     static final int[] ACCENT={Color.WHITE,0xff85f6ce,0xff87d8ff,0xffffca65,0xffd9adff};
     static final int[] COLORS={0,0xff212631,0xff125c82,0xff5442ae,0xff82edc4,0xffffbd53,0xffffa7be,Color.WHITE};
     static final Layout.Style PLAIN=new Layout.Style();
-    final Mark antenna=new Mark("live",FG), input=new Mark("input",FG), source=new Mark("sources",FG);
+    final Mark antenna=new Mark("watch",FG), input=new Mark("input",FG), source=new Mark("sources",FG);
     final Mark fallback=new Mark("app",FG);
     MainActivity.Page edit;
     boolean demoFocus;
@@ -137,7 +137,7 @@ final class HomeRenderer {
             measure.setTextSize(15+extra+(v.size-1)*2);
             int ideal=(int)Math.ceil(measure.measureText(name))+padding+2;
             widths[j]=Math.min(139,v.extent(Math.max(compact?70:84,ideal),8));
-            boolean core=id.equals("home")||id.equals("search")||id.equals("all")||id.equals("livetv");
+            boolean core=id.equals("home")||id.equals("search")||id.equals("all");
             measure.setTextSize(core && !layout.navNames.containsKey(id)?13+extra:12);
             readableWidths[j]=Math.min(widths[j],(int)Math.ceil(measure.measureText(name))+padding+2);
             if(!core || layout.navNames.containsKey(id))readableWidths[j]=Math.min(readableWidths[j],70);
@@ -335,7 +335,7 @@ final class HomeRenderer {
             if(art) {
                 s.shade(x+2,top+25,width-4,height-27,TOP_BOTTOM,0x00081119,0xcf080f17,0xf1081019);
             } else {
-                s.icon(new Mark("livetv",fg),x+12,top+8,25);
+                s.icon(new Mark("watch",fg),x+12,top+8,25);
             }
             s.label(item.title,x+12,top+35,width-24,43,16+extra,fg,true,2,false);
             s.text(item.source,x+12,top+79,width-68,20,13+extra,muted,false);
@@ -399,7 +399,7 @@ final class HomeRenderer {
                 int ix=x+(w-side)/2,iy=top+(h-side)/2;
                 if(app!=null && app.icon!=null && !app.input)s.icon(app.icon,ix,iy,side);
                 else {
-                    String mark=app==null?"all":id.equals("input/live")?"live":id.equals("input/sources")?"sources":"input";
+                    String mark=app==null?"all":id.equals("input/sources")?"sources":"input";
                     s.icon(new Mark(mark,foreground(bg)),ix,iy,side);
                 }
             }else{
@@ -446,7 +446,7 @@ final class HomeRenderer {
             s.icon(app.icon,x,y,size);return;
         }
         s.box(x,y,size,size,10,0xff262d37);
-        Mark graphic=app.id.equals("input/live")?antenna:app.id.equals("input/sources")?source:
+        Mark graphic=app.id.equals("input/sources")?source:
             app.input?input:fallback;
         float inset=size*.18f;
         s.icon(graphic,x+inset,y+inset,size-2*inset);
@@ -487,7 +487,7 @@ final class HomeRenderer {
                 case "search":
                     c.drawCircle(10,10,7,pen);
                     c.drawLine(15,15,21,21,pen);break;
-                case "watch": case "live": case "livetv":
+                case "watch":
                     c.drawRoundRect(2,5,22,18,3,3,pen);
                     c.drawLine(8,21,16,21,pen);
                     c.drawLine(10,9,10,14,pen);

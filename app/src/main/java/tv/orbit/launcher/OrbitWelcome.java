@@ -209,7 +209,7 @@ final class OrbitWelcome {
         switch(page.step) {
             case WELCOME:
                 wallpaper="saturn";
-                description="Любимые приложения, телеканалы и входы HDMI на одном экране.";
+                description="Любимые приложения и входы HDMI на одном экране.";
                 note="Все функции бесплатны. В Orbit нет рекламы и подписок.";
                 break;
             case HOME:

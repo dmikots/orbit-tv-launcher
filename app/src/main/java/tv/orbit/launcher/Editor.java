@@ -66,7 +66,6 @@ final class Editor {
         if(previous.largeText!=value.largeText)OrbitMetrics.report(a,SETTING_CHANGED,SETTING_TEXT_SIZE);
         if(previous.mode!=value.mode)OrbitMetrics.report(a,SETTING_CHANGED,SETTING_HOME_MODE);
         if(previous.appTransparency!=value.appTransparency)OrbitMetrics.report(a,SETTING_CHANGED,SETTING_APP_TRANSPARENCY);
-        if(previous.channelTransparency!=value.channelTransparency)OrbitMetrics.report(a,SETTING_CHANGED,SETTING_CHANNEL_TRANSPARENCY);
         if(previous.clock!=value.clock || previous.date!=value.date || !previous.nav.equals(value.nav)
             || !previous.navNames.equals(value.navNames))OrbitMetrics.report(a,SETTING_CHANGED,SETTING_HEADER);
     }

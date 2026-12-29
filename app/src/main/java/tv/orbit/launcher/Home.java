@@ -52,7 +52,6 @@ final class Home {
             case "timer": return "Таймер";
             case "settings": return "Настройки";
             case "all": return "Все приложения";
-            case "livetv": return "Телеканалы";
             case PLAY_NEXT: return "Продолжить просмотр";
             case "edit": return "Настроить экран";
             case "apps": return "Приложения";

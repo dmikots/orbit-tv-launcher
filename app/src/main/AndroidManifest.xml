@@ -57,8 +57,6 @@
         android:allowBackup="false" android:usesCleartextTraffic="false"
         android:enableOnBackInvokedCallback="false">
         <receiver android:name="tv.orbit.launcher.TimerClock$Receiver" android:exported="false" />
-        <activity android:name="tv.orbit.launcher.LiveTvActivity"
-            android:exported="false" android:screenOrientation="landscape" />
         <activity android:name="tv.orbit.launcher.MainActivity"
             android:exported="true" android:launchMode="singleTask"
             android:screenOrientation="landscape">

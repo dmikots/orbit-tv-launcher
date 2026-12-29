@@ -18,7 +18,7 @@ public final class OrbitMetricsTest {
         assert OrbitMetrics.properties(SUPPORT_QR_SHOWN).size()==1;
         assert OrbitMetrics.properties(SUPPORT_QR_SHOWN, TARGET_SERVICE)==null;
         assert OrbitMetrics.properties(SETTING_CHANGED,SETTING_APP_TRANSPARENCY).get("setting").equals("app_transparency");
-        assert OrbitMetrics.properties(SETTING_CHANGED,SETTING_CHANNEL_TRANSPARENCY).get("setting").equals("channel_transparency");
+        assert OrbitMetrics.Event.TAB_OPENED.allowed.contains(SCREEN_APPS);
         assert OrbitMetrics.properties(APP_TILE_ACTION,APP_ACTION_MOVE).get("action").equals("move");
         assert OrbitMetrics.properties(APP_UNINSTALL_RESULT,OUTCOME_REMOVED).get("outcome").equals("removed");
         assert OrbitMetrics.properties(APP_UNINSTALL_RESULT,APP_ACTION_REMOVE)==null;

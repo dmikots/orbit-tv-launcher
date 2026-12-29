@@ -96,8 +96,6 @@ public final class OrbitSources {
     }
 
     private void addInputs(List<TvApp> apps) {
-        addInput(apps, "live", "Эфир", null,
-                new Intent(Intent.ACTION_VIEW, TvContract.Channels.CONTENT_URI));
         addInput(apps, "sources", "Входы", null, new Intent("com.android.tv.action.VIEW_INPUTS"));
         List<TvInputInfo> inputs;
         try {

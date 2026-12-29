@@ -136,13 +136,8 @@ final class MenuRenderer {
 
     private static void draftPreview(MainActivity a,Stage s,HomeRenderer renderer,Page p,Layout layout){
         String name=clean(p.entry().name);
-        CellAppearance.Kind cells=p.cellPreview;
-        if(cells==null && p.name.equals("Оформление")) {
-            if(name.startsWith(Personalize.APP_CELLS))cells=CellAppearance.Kind.APPS;
-            else if(name.startsWith(Personalize.CHANNEL_CELLS))cells=CellAppearance.Kind.CHANNELS;
-        }
-        if(cells!=null) {
-            sampleCells(s,renderer,p,layout,cells);
+        if(p.cellLevels!=null || (p.name.equals("Оформление") && name.startsWith(Personalize.APP_CELLS))) {
+            sampleCells(s,renderer,p,layout);
             return;
         }
         if(p.name.equals("Выберите позицию")||p.name.equals("Четыре позиции")){grid(s,a.home,layout,p.position);return;}
@@ -203,53 +198,19 @@ final class MenuRenderer {
         }
     }
 
-    private static void sampleCells(Stage s,HomeRenderer renderer,Page page,Layout current,CellAppearance.Kind cells) {
-        boolean apps=cells==CellAppearance.Kind.APPS;
+    private static void sampleCells(Stage s,HomeRenderer renderer,Page page,Layout current) {
         Layout layout=current;
         if(page.cellLevels!=null && s.hoveredTarget()!=null) {
             for(int i=0;i<page.cellLevels.length;i++)if(s.hoveredTarget().equals(menuPointerKey(page.entries.get(i),i))) {
                 layout=current.copy();
-                if(apps)layout.appTransparency=page.cellLevels[i];else layout.channelTransparency=page.cellLevels[i];
+                layout.appTransparency=page.cellLevels[i];
                 break;
             }
         }
         s.previewViewport(PREVIEW_X,PREVIEW_TOP,PREVIEW_WIDTH);
-        if(apps)renderer.sampleAppCells(layout,page);
-        else sampleChannelCards(s,layout.channelTransparency);
+        renderer.sampleAppCells(layout,page);
         s.viewport(false);
-        if(apps)previewCaption(s,"На главном экране","0% — сплошной фон. 100% — прозрачный.");
-        else previewCaption(s,"На карточках телеканалов","Меняйте прозрачность фона под текстом.");
-    }
-
-    private static void sampleChannelCards(Stage s,int transparency) {
-        int light=CellAppearance.CHANNEL_TEXT, note=CellAppearance.CHANNEL_NOTE, focus=CellAppearance.CHANNEL_ACCENT;
-        s.shade(0,0,960,540,TL_BR,CellAppearance.CHANNEL_TOP,CellAppearance.CHANNEL_CENTER,CellAppearance.CHANNEL_BOTTOM);
-        s.text("Телеканалы",49,32,590,51,40,light,true);
-        List<LiveChannels.Channel> channels=LiveChannels.ALL;
-        int shown=Math.min(3,channels.size());
-        if(shown==0) {
-            s.text("Сейчас нет доступных телеканалов",66,118,828,72,25,light,true);
-            return;
-        }
-        float width=(862-(shown-1)*15)/((float)shown);
-        for(int i=0;i<shown;i++) {
-            LiveChannels.Channel channel=channels.get(i);
-            float x=49+i*(width+15), y=118;
-            s.box(x,y,width,270,14,CellAppearance.fill(CellAppearance.CHANNEL,transparency));
-            if(!s.art("wallpaper/"+LiveTvDirectory.artwork(channel)+".jpg",x,y,width,270,14)) {
-                s.art("wallpaper/"+LiveTvDirectory.fallbackArtwork(channel)+".jpg",x,y,width,270,14);
-            }
-            s.roundedShade(x,y,width,270,14,TOP_BOTTOM,LiveTvDirectory.posterShade(transparency));
-            s.text(channel.title,x+17,y+200,width-34,33,24,light,true);
-            s.text(channel.category,x+17,y+230,width-34,25,16,note,false);
-            if(channel.website!=null) {
-                s.shape(x+width-148,y+14,134,30,7,0xf0121c28,0x80596c7b,1);
-                s.text("Сайт вещателя ↗",x+width-140,y+14,118,30,13,light,true);
-            }
-            s.shape(x,y,width,270,14,Color.TRANSPARENT,i==0?focus:0xff364656,i==0?3:1);
-        }
-        s.text("1 из "+channels.size(),49,480,215,34,17,light,true);
-        s.text("Тематические иллюстрации",690,480,221,34,15,note,false);
+        previewCaption(s,"На главном экране","0% — сплошной фон. 100% — прозрачный.");
     }
 
     private static String previewTitle(Page page,String name){
@@ -638,7 +599,7 @@ final class MenuRenderer {
             if(visibility || marked && (p.name.equals("Оформление")||p.name.equals("Приватность")||
                     name.equals("Кино на главной")||name.equals("Часы")||name.equals("Дата")||name.equals("Крупный текст")||
                     name.equals("Запоминать фокус")||name.equals("Показывать на главной")||name.equals("Аэромышь")))kind=SWITCH;
-            else if(first || marked && (p.kind==Page.Kind.HOME_LAYOUT||p.cellPreview!=null||
+            else if(first || marked && (p.kind==Page.Kind.HOME_LAYOUT||p.cellLevels!=null||
                     p.previewKey.isEmpty()&&(p.name.equals("Обои")||p.name.equals("Пульт и запуск"))))kind=RADIO;
             else if(marked)kind=CHECK;
             else if(e.film!=null || name.equals("Источники")||name.equals("Погода")||

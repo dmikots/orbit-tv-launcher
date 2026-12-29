@@ -4,41 +4,90 @@ import java.util.Arrays;
 import java.util.Collections;
 
 public final class LiveTvLayoutTest {
+    private static final String V2_HEADER = "v2:1:15:false4:true5:false4:true1:31:21:11:11:11:01:21:01:01:01:01:0"
+        + "4:true4:true5:false4:true4:true5:false0:";
+    private static final String OLD_V2 = V2_HEADER
+        + "1:74:home6:livetv5:saved10:input/live3:all5:timer8:settings"
+        + "1:54:apps6:livetv6:inputs9:channel:77:group:21:410:input/live0:0:3:all1:210:input/live13:tv.demo/.Main1:13:IVI"
+        + "1:418:group:2:input/live15:livetv:film-one20:channel:7:program:1412:mix:film-one1:211:livetv:film6:mix:tv"
+        + "10:input/live6:inputs5:false4:true1:34:apps1:213:tv.demo/.Main6:livetv7:group:21:310:input/live11:input/hdmi210:program:14"
+        + "6:livetv1:16:livetv1:46:livetv4:Эфир10:input/live11:Прямой эфир7:group:29:Избранное10:program:146:livetv"
+        + "1:210:input/live1:211:input/hdmi21:11:26:livetv1:03:mix1:1"
+        + "1:34:apps10:input/live6:inputs1:46:livetv11:input/hdmi210:input/live10:program:141:01:01:01:0"
+        + "11:input/hdmi210:input/live4:true4:true1:01:01:01:0"
+        + "1:33:mix4:apps6:inputs1:40:0:0:3:all1:01:01:01:010:program:149:channel:74:true4:true1:01:01:01:0"
+        + "1:410:top|livetv1:01:11:01:01:124:input/live|tv.demo/.Main1:01:11:01:01:1"
+        + "7:slot0|11:01:11:01:01:420:channel:7|program:141:01:11:01:01:3"
+        + "1:35:saved3:Моё6:livetv4:Эфир10:input/live11:Прямой эфир"
+        + "1:17:slot0|11:21:55:false5:false6:Казань0:5:55.795:49.122:752:254:true";
+    private static final String EARLY_V2_MODE = "1:34:apps6:inputs3:mix1:40:0:0:3:all1:01:01:01:00:0:4:true4:true1:01:01:01:0";
+    private static final String EARLY_V2 = V2_HEADER + "1:54:home5:saved3:all5:timer8:settings"
+        + EARLY_V2_MODE + EARLY_V2_MODE
+        + "1:33:mix4:apps6:inputs1:40:0:0:3:all1:01:01:01:00:0:4:true4:true1:01:01:01:0";
+    private static final String OLD_V1 = String.join("␞", "v1", "0", "true", "false", "false", "true",
+        "apps␟input/live␟inputs", "input/live␟input/sources␟~␟all", "input/live␟tv.demo/.Main", "IVI",
+        "mix:film-one␟inputs:input/live", "mix:tv", "input/live", "false", "true",
+        "apps␟inputs␟mix", "~␟~␟~␟all", "", "", "", "", "", "true", "true",
+        "mix␟apps␟inputs", "~␟~␟~␟all", "", "", "", "", "", "true", "true");
+
     public static void main(String[] args) {
+        loadsSavedLayout();
+        loadsOlderFormats();
+        blocksLegacyTabs();
+        System.out.println("LiveTvLayoutTest passed");
+    }
+
+    private static void loadsSavedLayout() {
+        Layout restored = Layout.decode(OLD_V2);
+        assert restored.mode == 1 && restored.largeText && !restored.restore;
+        assert restored.nav.equals(Arrays.asList("home", "saved", "all", "timer", "settings"));
+        assert restored.navNames.equals(Collections.singletonMap("saved", "Моё"));
+        Layout.Mode rows = restored.modes[0];
+        assert rows.rows.equals(Arrays.asList("apps", "inputs", "channel:7", "group:2"));
+        assert rows.groups.keySet().size() == 2;
+        assert rows.groups.get("group:2").equals(Arrays.asList("input/hdmi2", "program:14"));
+        assert rows.pins.equals(Collections.singletonList("tv.demo/.Main"));
+        assert rows.names.size() == 2 && "Избранное".equals(rows.names.get("group:2"));
+        assert "livetv".equals(rows.names.get("program:14"));
+        assert rows.sizes.equals(Collections.singletonMap("input/hdmi2", 1));
+        assert rows.hiddenRows.equals(Collections.singletonMap("mix", 1));
+        assert rows.excluded.equals(Arrays.asList("channel:7:program:14", "mix:film-one"));
+        assert rows.series.equals(Collections.singletonList("mix:tv"));
+        assert rows.hide.equals(Collections.singletonList("IVI"));
+        assert rows.start.isEmpty() && rows.startRow.isEmpty();
+        assert restored.here().slots.equals(Arrays.asList("", "input/hdmi2", "", "program:14"));
+        assert restored.here().start.equals("input/hdmi2") && restored.here().startRow.isEmpty();
+        assert restored.modes[2].start.equals("program:14") && restored.modes[2].startRow.equals("channel:7");
+        assert restored.styles.size() == 2 && restored.styles.get("slot0|1").buttonSize == 2;
+        assert restored.styles.get("channel:7|program:14").frame == 3;
+        assert restored.screensaverMinutes == 5 && !restored.airMouse && !restored.weatherEnabled;
+        assert restored.weatherCity.name.equals("Казань") && restored.homeAction == 2;
+        assert restored.appTransparency == 75 && restored.channelTransparency == 25;
+        assert restored.playNext && !restored.content;
+        String cleaned = restored.encode();
+        assert Layout.decode(cleaned).encode().equals(cleaned);
+        assert LayoutProfile.capture(restored).encode().equals(cleaned);
+    }
+
+    private static void loadsOlderFormats() {
+        Layout early = Layout.decode(EARLY_V2);
+        assert early.mode == 1 && !early.playNext;
+        assert early.nav.equals(Arrays.asList("home", "saved", "all", "timer", "settings"));
+        Layout legacy = Layout.decode(OLD_V1);
+        assert legacy.largeText && !legacy.clock && !legacy.restore;
+        assert legacy.here().rows.equals(Arrays.asList("apps", "inputs"));
+        assert legacy.here().slots.equals(Arrays.asList("", "input/sources", "", "all"));
+        assert legacy.here().groups.get("apps").equals(Collections.singletonList("tv.demo/.Main"));
+        assert legacy.here().excluded.equals(Collections.singletonList("mix:film-one"));
+        assert legacy.here().start.isEmpty();
+    }
+
+    private static void blocksLegacyTabs() {
         Layout fresh = new Layout();
-        assert fresh.nav.equals(Arrays.asList("home", "search", "all", "livetv", "timer", "settings"));
-
-        String oldNav = "1:74:home5:saved6:search3:all6:livetv5:timer8:settings";
-        String legacyNav = "1:64:home5:saved6:search3:all5:timer8:settings";
-        fresh.nav.add(1, "saved");
-        fresh.navNames.put("saved", "Избранное");
-        String saved = fresh.encode();
-        assert saved.contains(oldNav);
-        Layout migrated = Layout.decode(saved.replace(oldNav, legacyNav));
-        assert migrated.nav.equals(fresh.nav);
-        assert "Избранное".equals(migrated.navNames.get("saved"));
-
-        migrated.nav.remove("livetv");
-        migrated = migrated.copy();
-        assert !migrated.nav.contains("livetv");
-        assert migrated.nav.get(migrated.nav.size() - 2).equals("timer");
-        assert migrated.nav.get(migrated.nav.size() - 1).equals("settings");
-        WidgetOrder.insert(migrated, "livetv");
-        assert Collections.frequency(migrated.copy().nav, "livetv") == 1;
-
-        Home home = new Home();
-        Layout noContent = new Layout();
-        noContent.content = false;
-        noContent.here().showApps = false;
-        home.update(noContent);
-        assert home.row().key.equals("apps");
-        assert home.row().ids.equals(Collections.singletonList("all"));
-        assert !home.move(0, 1);
-        for (int mode = 0; mode < Layout.NAMES.length; mode++) {
-            noContent.mode = mode;
-            home.update(noContent);
-            assert home.rows.stream().noneMatch(r -> r.key.equals("footer") || r.ids.contains("edit"));
-        }
-        System.out.println("Live TV layout migration and home navigation OK");
+        assert fresh.nav.equals(Arrays.asList("home", "search", "all", "timer", "settings"));
+        WidgetOrder.insert(fresh, "livetv");
+        WidgetOrder.insert(fresh, "input/live");
+        WidgetOrder.insert(fresh, "inputs");
+        assert fresh.nav.equals(Arrays.asList("home", "search", "all", "inputs", "timer", "settings"));
     }
 }

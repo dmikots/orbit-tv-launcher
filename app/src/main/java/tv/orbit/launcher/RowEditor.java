@@ -7,7 +7,7 @@ import tv.orbit.launcher.domain.ServiceLink;
 
 /** Row identities survive renaming, sorting and temporary source loss. */
 final class RowEditor {
-    private static final String[] GROUP_NAMES={"Игры","Кино и сериалы","Эфир и входы","Музыка","Детям","Избранные приложения"};
+    private static final String[] GROUP_NAMES={"Игры","Кино и сериалы","Входы телевизора","Музыка","Детям","Избранные приложения"};
     private static final String[] DEVICE_NAMES={"Приставка","Игровая консоль","Телевидение","Ноутбук","Медиаплеер"};
     private static final String[] SIZES={"Компактный","Обычный","Крупный"};
     private final Editor e;
