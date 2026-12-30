@@ -2,16 +2,14 @@
 
 Бесплатный главный экран для **Android TV** и **Google TV**. В Orbit нет рекламы, подписок и платных функций.
 
-## Скачать Orbit 1.1.0
+## Скачать Orbit 1.1.1
 
-- [**Home**](https://github.com/dmikots/orbit-tv-launcher/releases/download/v1.1.0/Orbit-TV-1.1.0-Home.apk) можно выбрать главным экраном, если телевизор разрешает его менять.
-- [**Preview**](https://github.com/dmikots/orbit-tv-launcher/releases/download/v1.1.0/Orbit-TV-1.1.0-Preview.apk) открывается из списка приложений. Подойдёт, чтобы попробовать Orbit без смены главного экрана.
+- [**Home**](https://github.com/dmikots/orbit-tv-launcher/releases/download/v1.1.1/Orbit-TV-1.1.1-Home.apk) можно выбрать главным экраном, если телевизор разрешает его менять.
+- [**Preview**](https://github.com/dmikots/orbit-tv-launcher/releases/download/v1.1.1/Orbit-TV-1.1.1-Preview.apk) открывается из списка приложений. Подойдёт, чтобы попробовать Orbit без смены главного экрана.
 
-Выберите один APK и откройте его на телевизоре с Android 6 или новее. Если у вас уже стоит тестовая версия Orbit, сначала прочитайте [примечания к выпуску](https://github.com/dmikots/orbit-tv-launcher/releases/tag/v1.1.0).
+Выберите один APK и откройте его на телевизоре с Android 6 или новее. Для обновления установите тот же вариант поверх уже установленного. Удалять Orbit не нужно.
 
 ![Приложения и ряд «Продолжить просмотр» на главной Orbit](media/home.png)
-
-На снимках главного экрана и меню плитки показана тестовая версия **1.1.1-rc1**. Выше доступны файлы стабильной версии 1.1.0.
 
 ## Продолжить просмотр
 
@@ -21,7 +19,7 @@
 
 По умолчанию выбран вариант «Не скрывать». Если приложение не передало дату просмотра, карточка останется в ряду. На снимках показаны примеры с тестового телевизора.
 
-В 1.1.1-rc1 Orbit показывает обложку из приложения или загружает её по ссылке видеосервиса. Если картинки нет или она недоступна, остаётся значок приложения. Загруженные обложки хранятся только в оперативной памяти.
+Orbit показывает обложку из приложения или загружает её по ссылке видеосервиса. Если картинки нет или она недоступна, остаётся значок приложения. Загруженные обложки хранятся только в оперативной памяти.
 
 <p>
   <img src="media/watch-next.png" alt="Выбранный выпуск с обложкой, источником и прогрессом" width="49%">
@@ -55,8 +53,8 @@
 
 Orbit is a free home screen for Android TV and Google TV. It has no ads, subscriptions or paid features. Arrange your apps, choose a wallpaper and switch to available HDMI inputs. On compatible TVs, resume films and shows from supported apps. You can hide cards after 1, 3, 7, 14, 30 or 90 days since you last watched. By default, Orbit keeps all available cards.
 
-The home and tile menu screenshots show 1.1.1-rc1. It can load artwork from supported streaming services. If artwork is unavailable, the card shows the app icon.
+Orbit can load artwork from supported streaming services. If artwork is unavailable, the card shows the app icon.
 
-[Download Orbit 1.1.0](https://github.com/dmikots/orbit-tv-launcher/releases/tag/v1.1.0). Choose Home to set Orbit as your launcher on compatible TVs, or Preview to try it as a regular app.
+[Download Orbit 1.1.1](https://github.com/dmikots/orbit-tv-launcher/releases/tag/v1.1.1). Choose Home to set Orbit as your launcher on compatible TVs, or Preview to try it as a regular app.
 
 </details>

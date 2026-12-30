@@ -10,8 +10,8 @@ android {
         applicationId 'tv.orbit.launcher'
         minSdk 23
         targetSdk 35
-        versionCode 7
-        versionName '1.1.1-rc1'
+        versionCode 8
+        versionName '1.1.1'
     }
     buildFeatures {
         buildConfig true
