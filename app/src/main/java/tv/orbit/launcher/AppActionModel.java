@@ -22,7 +22,11 @@ final class AppActionModel {
     }
 
     static int popupPosition(int position,int x,int y,int count) {
-        return neighbor(position+x,count);
+        return neighbor(position+y,count);
+    }
+
+    static int popupLeft(int center,int width) {
+        return Math.max(32,Math.min(center-width/2,960-32-width));
     }
 
     static int neighbor(int oldColumn,int count) {

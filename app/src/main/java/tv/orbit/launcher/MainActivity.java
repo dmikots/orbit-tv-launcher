@@ -26,6 +26,8 @@ public final class MainActivity extends Activity {
     Layout layout;
     WeatherController weather;
     Editor editor;
+    PlayNextAccess playNext;
+    private ContinueWatching pressedProgram;
     private boolean pressed, held, pending, refreshAgain, homeRole, wasStopped, resumed;
     private long idleSince=-1;
     private boolean homeMetricLogged, resumedBefore, leftAfterLaunch;
@@ -35,7 +37,11 @@ public final class MainActivity extends Activity {
     final AccessState.Journey journey=new AccessState.Journey();
     private Page handoffPage;
     private final Runnable tick=new Runnable() {
-        public void run() { draw(); stage.postDelayed(this,60000-System.currentTimeMillis()%60000); }
+        public void run() {
+            playNext.checkClock();
+            draw();
+            stage.postDelayed(this,60000-System.currentTimeMillis()%60000);
+        }
     };
     private final Runnable idleSaver=()->{
         if(idleSince>=0 && saverCanStart() &&
@@ -45,6 +51,7 @@ public final class MainActivity extends Activity {
     };
     private final Runnable hold=()->{
         if(!pressed) return;
+        if(!pressStillValid()) {stopPress();return;}
         held=true;
         if(pages.isEmpty()) context();
         else if(pages.peek().entry().hold!=null) pages.peek().entry().hold.run();
@@ -62,6 +69,7 @@ public final class MainActivity extends Activity {
         stage=new Stage(this,this::draw);
         renderer=new HomeRenderer(this,home,stage);
         editor=new Editor(this);
+        playNext=new PlayNextAccess(this,sources);
         setContentView(stage);
         homeRole=Variant.HOME && getIntent().hasCategory(Intent.CATEGORY_HOME);
         home.films=sources.films();
@@ -99,9 +107,10 @@ public final class MainActivity extends Activity {
         scheduleSaver();
         if(journey.resumed() && pages.peek()==handoffPage) draw();
         TimerClock.resume(this);
+        refresh();
+        playNext.resume();
         if(hasWindowFocus())OrbitWelcome.firstVisit(this);
         stage.post(tick);
-        refresh();
     }
     void refresh() {
         if(pending) { refreshAgain=true; return; }
@@ -114,13 +123,10 @@ public final class MainActivity extends Activity {
                 home.apps=apps; draw();
             });
             List<Channel> channels=sources.channels();
-            List<ContinueWatching> continueWatching=sources.continueWatching();
             runOnUiThread(()->{
                 pending=false;
                 if(!isDestroyed()){
                     home.channels=channels;
-                    home.continueWatching=continueWatching;
-                    home.continueWatchingLoaded=true;
                     int matches=0;
                     for(Film film:home.films) for(ServiceLink link:film.services)
                         if(PublishedOffer.label(channels,link)!=null) matches++;
@@ -135,10 +141,10 @@ public final class MainActivity extends Activity {
         resumed=false;
         leftAfterLaunch=dispatchedTarget!=null;
         OrbitMetrics.pause(this);
+        playNext.pause();
         scheduleSaver();
         TimerClock.pause(this);
         stage.motion.active(false); stage.removeCallbacks(tick); stopPress();
-        stage.clearPointer();
         stage.videoActive(false);
         if(!home.rows.isEmpty()) {
             prefs.edit().putString("row"+layout.mode,home.row().key)
@@ -153,7 +159,7 @@ public final class MainActivity extends Activity {
         super.onStop();
     }
     @Override protected void onDestroy() {
-
+        playNext.close();
         weather.close();
         stage.close(); worker.shutdownNow(); super.onDestroy();
     }
@@ -168,7 +174,6 @@ public final class MainActivity extends Activity {
             stage.videoActive(focused && resumed);
             Page page=pages.peek();
             if(!focused) {
-                if(stage.finishPointer(false))draw();
                 if(page!=null && page.wallpaperSaver!=null)page.wallpaperSaver.cancelInput();
             }
             if(focused && resumed)OrbitWelcome.firstVisit(this);
@@ -178,7 +183,12 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int request,int result,Intent data) {
         super.onActivityResult(request,result,data);
-        if(!appTiles.result(request,result,data))PhotoPicker.result(this,request,result,data);
+        if(!playNext.settingsResult(request) && !appTiles.result(request,result,data))
+            PhotoPicker.result(this,request,result,data);
+    }
+    @Override public void onRequestPermissionsResult(int code,String[] names,int[] grants) {
+        super.onRequestPermissionsResult(code,names,grants);
+        playNext.permissionResult(code,names,grants);
     }
     @Override protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
@@ -190,7 +200,7 @@ public final class MainActivity extends Activity {
         TimerPopup.dismissInside(this);
         boolean repeat=!wasStopped && pages.isEmpty() && homeRole;
         homeRole=Personalize.defaultHome(this);
-        stopPress(); stage.clearPointer(); stage.motion.waitForIdle();
+        stopPress(); stage.motion.waitForIdle();
         journey.clear(); handoffPage=null;
         editor.interrupt(); pages.clear();
         homeMetricLogged=false;
@@ -216,7 +226,7 @@ public final class MainActivity extends Activity {
         }
     }
     @Override public void onBackPressed() {
-        stopPress(); stage.clearPointer();
+        stopPress();
         if(!pages.isEmpty()) {
             Page p=pages.peek();
             if(p.largeQr) { p.largeQr=false;draw();return; }
@@ -226,12 +236,10 @@ public final class MainActivity extends Activity {
             home.reset(); draw();
         } else finish();
     }
-    void stopPress(){ stage.removeCallbacks(hold); pressed=false; held=false; }
-    boolean airMouseEnabled() { return layout.airMouse; }
-    void pointerActivity(boolean action) {
-        onUserInteraction();
-        if(action) { inputMetric(INPUT_POINTER); stopPress(); stage.motion.waitForIdle(); }
+    private boolean pressStillValid() {
+        return pressedProgram==null || pages.isEmpty() && pressedProgram.sameDestination(home.continuation(home.id()));
     }
+    void stopPress(){ stage.removeCallbacks(hold); pressedProgram=null; pressed=false; held=false; }
     private void inputMetric(OrbitMetrics.Value input) {
         if(OrbitMetrics.enabled(this) && inputUsed.add(input))OrbitMetrics.report(this,INPUT_USED,input);
     }
@@ -241,17 +249,9 @@ public final class MainActivity extends Activity {
         boolean down=event.getAction()==KeyEvent.ACTION_DOWN;
         boolean direction=code==KeyEvent.KEYCODE_DPAD_LEFT || code==KeyEvent.KEYCODE_DPAD_RIGHT ||
             code==KeyEvent.KEYCODE_DPAD_UP || code==KeyEvent.KEYCODE_DPAD_DOWN;
-        boolean confirm=code==KeyEvent.KEYCODE_DPAD_CENTER || code==KeyEvent.KEYCODE_ENTER ||
-            code==KeyEvent.KEYCODE_NUMPAD_ENTER;
         boolean editing=getCurrentFocus() instanceof EditText;
         if(down && !editing && event.getRepeatCount()==0 &&
                 (direction || code==KeyEvent.KEYCODE_DPAD_CENTER))inputMetric(INPUT_DPAD);
-        if(code==KeyEvent.KEYCODE_ESCAPE && airMouseEnabled() && !editing) {
-            if(event.getAction()==KeyEvent.ACTION_UP && !event.isCanceled())onBackPressed();
-            return true;
-        }
-        boolean pointerFocus=down && !editing && (direction || confirm || code==KeyEvent.KEYCODE_MENU)
-            && stage.finishPointer(direction || confirm || (pages.isEmpty() && layout.menuAction==0),!confirm);
         Page page=pages.peek();
         if(page!=null && page.wallpaperSaver!=null && page.wallpaperSaver.key(event))return true;
         if(!pages.isEmpty() && pages.peek().searchScreen!=null &&
@@ -268,13 +268,13 @@ public final class MainActivity extends Activity {
         }
         if(action==Remote.OK) {
             if(down && event.getRepeatCount()==0) {
-                if(pointerFocus)draw();
+                pressedProgram=pages.isEmpty()?home.continuation(home.id()):null;
                 pressed=true; held=false; stage.postDelayed(hold,ViewConfiguration.getLongPressTimeout());
             } else if(down && pressed && !held && event.isLongPress()) {
                 stage.removeCallbacks(hold);
                 hold.run();
             } else if(!down) {
-                boolean run=pressed&&!held&&!event.isCanceled();
+                boolean run=pressed&&!held&&!event.isCanceled()&&pressStillValid();
                 stopPress();
                 if(run) { if(pages.isEmpty()) open(); else pages.peek().entry().run.run(); }
             }
@@ -283,7 +283,7 @@ public final class MainActivity extends Activity {
         if(action==Remote.MENU) {
             if(down&&event.getRepeatCount()==0&&pages.isEmpty()) {
                 if(layout.menuAction==0)context();else shortcut(layout.menuAction);
-            } else if(pointerFocus)draw();
+            }
             return true;
         }
         if(action==Remote.COLOR) {
@@ -296,7 +296,7 @@ public final class MainActivity extends Activity {
         int x=action==Remote.LEFT?-1:action==Remote.RIGHT?1:0;
         int y=action==Remote.UP?-1:action==Remote.DOWN?1:0;
         if(x==0 && y==0) return super.dispatchKeyEvent(event);
-        if(down&&!pressed && (moveSelection(x,y) || pointerFocus))draw();
+        if(down&&!pressed && moveSelection(x,y))draw();
         return true;
     }
     private boolean moveSelection(int x,int y) {
@@ -325,27 +325,6 @@ public final class MainActivity extends Activity {
             }
         } else p.position=Math.max(0,Math.min(p.entries.size()-1,p.position+y));
         return true;
-    }
-    void pointerScroll(int x,int y,float stageX,String hit,boolean hoverChanged) {
-        Page p=pages.peek();
-        if(p!=null && p.searchScreen!=null) {
-            if(p.searchScreen.scroll(stageX,x,y) || hoverChanged)draw();
-            return;
-        }
-        if(p!=null && p.previewChoice && y!=0 && stageX>=43 && stageX<=385) {
-            p.position=Math.max(0,Math.min(p.entries.size()-1,p.position+y));
-            draw();
-            return;
-        }
-        boolean menuColumn=stageX>=43 && stageX<=385;
-        if(p!=null && (p.wallpaperSaver!=null || p.step!=null || hit==null && !menuColumn)) {
-            if(hoverChanged)draw();
-            return;
-        }
-        int dx=Integer.signum(x), dy=Integer.signum(y);
-        boolean changed=hoverChanged;
-        for(int i=0;i<Math.max(Math.abs(x),Math.abs(y));i++)changed |= moveSelection(dx,dy);
-        if(changed)draw();
     }
     @Override public void onUserInteraction() {
         super.onUserInteraction();
@@ -384,7 +363,10 @@ public final class MainActivity extends Activity {
             default:
                 ContinueWatching resume=home.continuation(id);
                 if(resume!=null) {
-                    if(!trackedLaunch(TARGET_PLAY_NEXT,()->sources.resumeProgram(this,resume))) unavailable();
+                    if(!trackedLaunch(TARGET_PLAY_NEXT,()->sources.resumeProgram(this,resume))) {
+                        playNext.sync();
+                        unavailable();
+                    }
                     break;
                 }
                 Film f=home.film(id); TvApp a=home.app(id); Program p=home.program(id);
@@ -531,7 +513,7 @@ public final class MainActivity extends Activity {
         boolean phone;
         Entry(String name,Runnable run,Runnable hold) { this.name=name;this.run=run;this.hold=hold; }
     }
-    interface PointerSelection {void accept(int position);}
+    interface SelectionChanged {void accept(int position);}
 
     static class Page {
         enum Kind { DEFAULT, SETTINGS_ROOT, HOME_LAYOUT }
@@ -543,7 +525,7 @@ public final class MainActivity extends Activity {
         int position;
         final Fill fill;
         Step step;
-        PointerSelection pointerSelection;
+        SelectionChanged selectionChanged;
         Runnable cancel;
         SearchScreen searchScreen;
         WallpaperSaver wallpaperSaver;
@@ -562,7 +544,7 @@ public final class MainActivity extends Activity {
         void select(int index) {
             position=index;
             if(entry().service!=null)servicePosition=index;
-            if(pointerSelection!=null)pointerSelection.accept(index);
+            if(selectionChanged!=null)selectionChanged.accept(index);
         }
         boolean showsHomeLayout(){
             return kind==Kind.HOME_LAYOUT || kind==Kind.SETTINGS_ROOT && entry().name.equals(Editor.HOME_SCREEN);
@@ -591,7 +573,7 @@ public final class MainActivity extends Activity {
             p.position=Math.min(p.position,p.entries.size()-1);
         }
         if(stage.getWidth()==0)return;
-        stage.begin(p);
+        stage.begin();
         if(p==null) renderer.render(layout,null);
         else panel(p);
         stage.end();

@@ -121,6 +121,5 @@ final class WallpaperSaver {
             s.action("Другая сцена",48,456,449,35,false,this::next,null);
         }
         s.action("Закрыть заставку",48,492,512,26,true,this::close,null);
-        if(opacity<=0f)s.actionPointerArea(0,0,960,540);
     }
 }

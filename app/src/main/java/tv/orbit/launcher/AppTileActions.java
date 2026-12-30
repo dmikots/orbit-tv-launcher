@@ -3,8 +3,6 @@ package tv.orbit.launcher;
 import static tv.orbit.launcher.OrbitMetrics.Event.APP_TILE_ACTION;
 import static tv.orbit.launcher.OrbitMetrics.Event.APP_UNINSTALL_RESULT;
 import static tv.orbit.launcher.OrbitMetrics.Value.*;
-import static tv.orbit.launcher.Stage.FG;
-import static tv.orbit.launcher.Stage.SUB;
 
 import android.app.Activity;
 import android.app.admin.DevicePolicyManager;
@@ -30,7 +28,6 @@ final class AppTileActions {
     private static final int REQUEST_DELETE=7143, REQUEST_DETAILS=7144;
     private static final String PENDING="appTileUninstall";
     private static final int SYSTEM=ApplicationInfo.FLAG_SYSTEM|ApplicationInfo.FLAG_UPDATED_SYSTEM_APP;
-    private static final int PANEL_Y=480;
     private static final String MOVE="Переместить", DELETE="Удалить с ТВ", MORE="Ещё";
     private final MainActivity host;
     private Selection uninstalling;
@@ -59,9 +56,9 @@ final class AppTileActions {
         Panel(AppTileActions actions,String label,Selection selected,String id,boolean movable,Deletion deletion){
             super(label,"",p->{
                 if(movable)p.add(MOVE,()->actions.move(selected,id));
+                p.add(MORE,()->actions.more(selected,id));
                 if(deletion==Deletion.AVAILABLE)p.add(DELETE,()->actions.manage(selected,deletion));
                 else if(deletion==Deletion.DETAILS)p.add("Сведения в Android",()->actions.manage(selected,deletion));
-                p.add(MORE,()->actions.more(selected,id));
             });
             this.movable=movable;
             this.deletion=deletion;
@@ -236,34 +233,91 @@ final class AppTileActions {
         if(name!=null && row!=null)uninstalling=new Selection(name,row,pending.getInt("column"));
     }
 
+    private static final int PAPER=0xfffffcf7, INK=0xff112039, DANGER=0xffa01321;
     static void render(MainActivity host,Stage s,HomeRenderer renderer,Panel page) {
         s.previewViewport(0,0,960);
         renderer.renderBackdrop(host.layout);
         s.viewport(false);
-        s.box(0,0,960,540,0,0x31050810);
-        s.shape(46,PANEL_Y,868,42,12,0xfa151d2b,0x617c91aa,1);
-        s.text(page.name,63,PANEL_Y+3,219,36,host.layout.largeText?19:17,FG,true);
+        boolean large=host.layout.largeText;
+        int width=(page.deletion==Deletion.DETAILS?247:207)+(large?22:0);
+        int row=large?47:42, height=row*3+23;
+        int center=renderer.anchorCenter, bottom=renderer.anchorBottom;
+        int x=AppActionModel.popupLeft(center,width);
+        int tip=Math.max(11,Math.min(17,Math.round(renderer.anchorSize*.17f)));
+        int y=Math.min(540-height-19,bottom+tip+16);
+        // Keep the tip on the selected tile even when the body has to move inward.
+        s.shape(x-2,y+2,width+4,height+2,17,0x31000000,0x16000000,2);
+        s.panelArt(new Glyph("tip",PAPER),center-tip*.66f,y-tip,tip*1.32f,tip+1);
+        s.box(x,y,width,height,15,PAPER);
+        int at=y+9;
         int index=0;
-        if(page.movable)button(s,page,index++,286,171);
-        else disabled(s,renderer,MOVE,"Некуда переместить",286,171);
-        if(page.deletion==Deletion.AVAILABLE || page.deletion==Deletion.DETAILS)button(s,page,index++,467,234);
-        else disabled(s,renderer,DELETE,page.deletion.note,467,234);
-        button(s,page,index,711,190);
+        if(page.movable)button(s,page,index++,x,at,width,row,large);
+        else unavailable(s,"Некуда переместить",x,at,width,row);
+        button(s,page,index++,x,at+row,width,row,large);
+        s.box(x+13,at+2*row+2,width-26,1,0,0xffd5d3d0);
+        if(page.deletion==Deletion.AVAILABLE || page.deletion==Deletion.DETAILS)
+            button(s,page,index,x,at+2*row+5,width,row,large);
+        else unavailable(s,page.deletion.note,x,at+2*row+5,width,row);
     }
 
-    private static void disabled(Stage s,HomeRenderer renderer,String title,String note,int x,int width) {
-        int content=width-26;
-        s.text(title,x+13,PANEL_Y+2,content,18,16,Stage.DIM,true);
-        s.text(note,x+13,PANEL_Y+20,content,20,renderer.fit(note,content-2,17,15),SUB,false);
+    private static void unavailable(Stage s,String note,int x,int y,int width,int row) {
+        s.label(note,x+8,y,width-16,row,15,0xff626979,false,1,true);
     }
-
-    private static void button(Stage s,Panel page,int index,int x,int width) {
+    private static void button(Stage s,Panel page,int index,int x,int y,int width,int row,boolean large) {
         MainActivity.Entry entry=page.entries.get(index);
-        String key="app-tile-action:"+index;
-        boolean selected=index==page.position;
-        boolean focused=s.actionFocused(key,selected);
-        s.box(x,PANEL_Y+4,width,34,8,focused?FG:0xff222e41);
-        s.label(entry.name,x+6,PANEL_Y+4,width-12,34,18,focused?0xff15202d:FG,focused,1,true);
-        s.action(key,entry.name,x,PANEL_Y+2,width,38,selected,()->page.select(index),entry.run,null);
+        boolean focused=index==page.position;
+        boolean remove=entry.name.equals(DELETE);
+        int color=focused?PAPER:remove?DANGER:INK;
+        if(focused)s.box(x+8,y+2,width-16,row-4,11,remove?DANGER:INK);
+        int side=large?28:25;
+        s.panelArt(new Glyph(entry.name,color),x+23,y+(row-side)*.5f,side,side);
+        s.text(entry.name,x+side+34,y,width-side-46,row,large?21:19,color,true);
+        s.action(entry.name,x+7,y,width-14,row,focused,()->page.select(index),entry.run,null);
+    }
+
+    /** The panel uses one scalable line weight for the four remote-control actions. */
+    private static final class Glyph extends android.graphics.drawable.Drawable {
+        private final String key;
+        private final android.graphics.Paint pen=new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        Glyph(String key,int color) {
+            this.key=key;
+            pen.setColor(color);
+            pen.setStrokeWidth(1.9f);
+            pen.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+            pen.setStrokeJoin(android.graphics.Paint.Join.ROUND);
+        }
+        @Override public void draw(android.graphics.Canvas c) {
+            android.graphics.Rect b=getBounds();
+            c.save();
+            c.translate(b.left,b.top);
+            c.scale(b.width()/24f,b.height()/24f);
+            pen.setStyle(android.graphics.Paint.Style.STROKE);
+            if(key.equals("tip")) {
+                pen.setStyle(android.graphics.Paint.Style.FILL);
+                android.graphics.Path path=new android.graphics.Path();
+                path.moveTo(0,24); path.lineTo(12,0); path.lineTo(24,24); path.close();
+                c.drawPath(path,pen);
+            } else if(key.equals(MOVE)) {
+                for(int i=0;i<4;i++) {
+                    c.drawLine(12,2,12,12,pen);
+                    c.drawLine(8.5f,5.5f,12,2,pen);c.drawLine(12,2,15.5f,5.5f,pen);
+                    c.rotate(90,12,12);
+                }
+            } else if(key.equals(MORE)) {
+                pen.setStyle(android.graphics.Paint.Style.FILL);
+                for(int i=4;i<=20;i+=8)c.drawCircle(i,12,2.1f,pen);
+            } else if(key.equals(DELETE)) {
+                c.drawLine(3,6,21,6,pen); c.drawRoundRect(5,6,19,22,1.6f,1.6f,pen);
+                c.drawRoundRect(9,2,15,6,1,1,pen);
+                c.drawLine(10,10,10,18,pen);c.drawLine(14,10,14,18,pen);
+            } else {
+                c.drawCircle(12,12,10,pen); c.drawLine(12,11,12,17,pen);
+                c.drawPoint(12,7,pen);
+            }
+            c.restore();
+        }
+        @Override public void setAlpha(int alpha){pen.setAlpha(alpha);}
+        @Override public void setColorFilter(android.graphics.ColorFilter f){pen.setColorFilter(f);}
+        @Override public int getOpacity(){return android.graphics.PixelFormat.TRANSLUCENT;}
     }
 }

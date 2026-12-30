@@ -235,7 +235,6 @@ final class Personalize {
             p.add("Главный экран",this::homeSettings);
             p.add("Назначения кнопок",this::keys);
             p.add("Стартовая плитка",this::startTile);
-            toggle(p,"Аэромышь",l.airMouse,()->l.airMouse=!l.airMouse);
             toggle(p,"Запоминать фокус",l.restore,()->l.restore=!l.restore);
             toggle(p,"Переход по кругу",l.wrap,()->l.wrap=!l.wrap);
         });

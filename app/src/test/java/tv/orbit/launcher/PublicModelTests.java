@@ -2,8 +2,6 @@ package tv.orbit.launcher;
 
 public final class PublicModelTests {
     public static void main(String[] args) throws Exception {
-        tv.orbit.launcher.AirCursorTest.main(args);
-        tv.orbit.launcher.AirPointerTest.main(args);
         tv.orbit.launcher.AppTileActionsTest.main(args);
         tv.orbit.launcher.CellAppearanceTest.main(args);
         tv.orbit.launcher.GroupEditTest.main(args);

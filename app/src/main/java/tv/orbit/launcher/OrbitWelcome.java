@@ -96,10 +96,13 @@ final class OrbitWelcome {
         host.draw();
     }
 
+    private static void markSeen(MainActivity host) {
+        host.prefs.edit().putBoolean(SEEN,true).remove(PROGRESS).apply();
+    }
+
     private static void leaveGuide(MainActivity host,boolean openHome) {
         Page page=host.pages.peek();
-        if(page instanceof GuidePage && !((GuidePage)page).replay)
-            host.prefs.edit().putBoolean(SEEN,true).remove(PROGRESS).apply();
+        if(page instanceof GuidePage && !((GuidePage)page).replay)markSeen(host);
         resetHomeChooser(host);
         while(host.pages.peek() instanceof GuidePage)host.pages.pop();
         if(openHome && !host.pages.isEmpty())host.editor.exit();
@@ -122,8 +125,8 @@ final class OrbitWelcome {
                 break;
             case PLAY_NEXT:
                 if(supportsPlayNext()) {
-                    page.add(OrbitGuide.playNextAction(true),()->finishPlayNext(host,true));
-                    page.add(OrbitGuide.playNextAction(false),()->finishPlayNext(host,false));
+                    page.add(host.playNext.needsSettings()?"Открыть разрешения":OrbitGuide.playNextAction(true),()->host.playNext.select(true));
+                    page.add(OrbitGuide.playNextAction(false),()->host.playNext.select(false));
                 } else page.add("Открыть Orbit",()->leaveGuide(host,true));
                 break;
         }
@@ -133,9 +136,15 @@ final class OrbitWelcome {
         return OrbitGuide.playNext(supportsPlayNext(),host.layout.playNext,!host.home.continueWatching.isEmpty());
     }
 
-    private static void finishPlayNext(MainActivity host,boolean show) {
-        host.editor.setPlayNextVisible(show);
-        leaveGuide(host,true);
+    static void finishPlayNext(MainActivity host) {
+        Page page=host.pages.peek();
+        if(page instanceof GuidePage && ((GuidePage)page).step==Step.PLAY_NEXT) {
+            leaveGuide(host,true);
+        } else if(page==null && !host.prefs.getBoolean(SEEN,false)
+                && Step.PLAY_NEXT.name().equals(host.prefs.getString(PROGRESS,null))) {
+            // The permission result can arrive before onResume rebuilds the guide pages.
+            markSeen(host);
+        }
     }
 
     private static void chooseHome(MainActivity host,GuidePage page) {
@@ -232,7 +241,7 @@ final class OrbitWelcome {
                 wallpaper="whale";
                 OrbitGuide.PlayNext state=playNextState(host);
                 description=OrbitGuide.playNextDescription(state);
-                note=OrbitGuide.playNextHint(state);
+                note=host.playNext.guideHint(state);
         }
         s.box(0,0,960,540,0,0xff080d1a);
         s.art("wallpaper/"+wallpaper+".jpg",0,0,960,540,0);
@@ -282,12 +291,11 @@ final class OrbitWelcome {
 
     private static void button(Stage s,Page page,int index,int y,int width,int height) {
         MainActivity.Entry entry=page.entries.get(index);
-        String key="welcome:"+index;
-        boolean focused=s.actionFocused(key,index==page.position);
+        boolean focused=index==page.position;
         s.shape(LEFT,y,width,height,10,focused?FG:0xec182133,focused?FG:0x649bb1ce,1);
         int inset=Math.round(height*.42f);
         s.label(entry.name,LEFT+inset,y,width-2*inset,height,20,focused?0xff15202d:FG,focused,1,true);
-        s.action(key,entry.name,LEFT,y,width,height,index==page.position,()->page.select(index),
+        s.action(entry.name,LEFT,y,width,height,index==page.position,()->page.select(index),
             ()->{page.select(index);entry.run.run();},null);
     }
 }

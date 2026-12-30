@@ -68,13 +68,12 @@ final class CinemaRenderer {
         for(int i=first;i<Math.min(count,first+5);i++) {
             Entry entry=p.entries.get(i);
             int position=i;
-            String key=pointerKey(entry,i);
-            boolean focused=s.actionFocused(key,i==p.position);
+            boolean focused=i==p.position;
             int x=LEFT+(i-first)*100;
             logo(a,s,entry.service,x+10,288,59);
             if(focused) s.focus(x+10,288,59,59,11);
             s.label(entry.name,x-10,352,99,26,14+extra,focused?PAPER:SUB,focused,1,true);
-            s.action(key,entry.name,x-6,283,92,95,i==p.position,()->p.select(position),entry.run,entry.hold);
+            s.action(entry.name,x-6,283,92,95,i==p.position,()->p.select(position),entry.run,entry.hold);
         }
         if(first>0) s.text("‹",30,289,20,58,27,SUB,true);
         if(first+5<count) s.text("›",535,289,20,58,27,SUB,true);
@@ -144,17 +143,12 @@ final class CinemaRenderer {
             button(s,p,i,LEFT,270+i*41,331,38,17+extra);
     }
 
-    private static String pointerKey(Entry entry,int position) {
-        return "cinema:"+position+":"+entry.name;
-    }
     private static void button(Stage s,Page page,int position,int x,int y,int w,int h,int size) {
         Entry entry=page.entries.get(position);
-        String key=pointerKey(entry,position);
-        boolean selected=position==page.position;
-        boolean on=s.actionFocused(key,selected);
+        boolean on=position==page.position;
         if(on) s.box(x,y,w,h,7,PAPER);
         s.text(entry.name,x+15,y,w-27,h,size,on?BG:FG,on);
-        s.action(key,entry.name,x,y,w,h,selected,()->page.select(position),entry.run,entry.hold);
+        s.action(entry.name,x,y,w,h,on,()->page.select(position),entry.run,entry.hold);
     }
 
     private static void phone(Stage s,Page p) {

@@ -27,17 +27,16 @@ public final class WeatherTest {
         assert restored.here().slots.get(1).equals("search");
         assert restored.screensaverMinutes == 3;
         assert !restored.clock;
-        assert restored.weatherEnabled && restored.airMouse;
+        assert restored.weatherEnabled;
         assert restored.weatherCity.name.equals("Москва");
     }
 
     private static void layoutRoundTripsCityAndSwitches() {
         Layout layout = new Layout();
-        layout.airMouse = false;
         layout.weatherEnabled = false;
         layout.weatherCity = LONG_NAME;
         Layout restored = layout.copy();
-        assert !restored.airMouse && !restored.weatherEnabled;
+        assert !restored.weatherEnabled;
         assert restored.weatherCity.name.equals("Петропавловск-Камчатский");
         assert restored.weatherCity.area.equals("Камчатский край");
         assert restored.weatherCity.latitude == 53.04;

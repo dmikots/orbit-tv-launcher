@@ -16,6 +16,10 @@ final class FeatureHome {
         boolean hasPlayNext=h.rows.size()>3 && h.rows.get(3).key.equals(Home.PLAY_NEXT);
         int tileHeight=hasPlayNext?126:HEIGHT;
         int rowStep=hasPlayNext?146:204;
+        if(h.backdrop && h.index==2) {
+            tileHeight=113;
+            rowStep=133;
+        }
         for(int i=0;i<4;i++) {
             Home.Row row=h.rows.get(1+i/2);
             int column=i%2, x=48+442*column, y=76+rowStep*(i/2);
@@ -44,31 +48,26 @@ final class FeatureHome {
         TvApp app=program==null?h.model.app(id):publisher(h,program);
         boolean appTile=film==null && program==null && (id.equals("all") || app!=null && !app.input);
         int transparency=appTile && !(selected && v.frame==1)?h.layout.appTransparency:CellAppearance.DEFAULT;
-        s.box(x,y,width,height,h.radius(),CellAppearance.fill(h.fill(v,selected,CellAppearance.APP_GRID),transparency));
+        boolean shortcut=film==null && program==null;
+        int color=h.fill(v,selected,CellAppearance.APP_GRID);
+        if(shortcut)h.glassCell(x,y,width,height,h.radius(),color,transparency);
+        else s.box(x,y,width,height,h.radius(),color);
         if(!s.art(path,x,y,width,height,h.radius())) {
-            if(id.equals("all") && !h.model.apps.isEmpty()) {
-                int count=Math.min(5,h.model.apps.size());
-                int left=x+(width-76*count+12)/2;
-                int side=Math.min(64,iconLimit);
-                int top=y+(compact?12:37);
-                for(int j=0;j<count;j++)h.shortcut(h.model.apps.get(j),left+j*76+(64-side)/2,top,side);
-            } else {
-                int side=Math.min((wrap?86:100)+(v.size-1)*8,iconLimit), left=x+(width-side)/2;
-                if(app!=null)h.shortcut(app,left,y+14,side);
-                else s.icon(new HomeRenderer.Mark(id,FG),left,y+14,side);
-            }
+            int side=Math.min((wrap?86:100)+(v.size-1)*8,iconLimit), left=x+(width-side)/2;
+            if(app!=null)h.shortcut(app,left,y+14,side);
+            else s.icon(new HomeRenderer.Mark(id,FG),left,y+14,side);
         }
-        int shadow=Math.min(wrap?123:96,height);
-        if(transparency!=100)s.shade(x,y+height-shadow,width,shadow,TOP_BOTTOM,
-            0x0006090e,CellAppearance.fade(0x3506090e,transparency),CellAppearance.fade(0xa906090e,transparency),
-            CellAppearance.fade(0xdc06090e,transparency),CellAppearance.fade(0xf6090e15,transparency));
-        int edge=v.fill==0?0x26ffffff:HomeRenderer.COLORS[v.fill];
-        if(selected&&v.frame==1)edge=h.focusColor(v);
-        s.shape(x,y,width,height,h.radius(),0,edge,edge==0x26ffffff?1:5);
+        if(!shortcut) {
+            int shadow=Math.min(wrap?123:96,height);
+            s.shade(x,y+height-shadow,width,shadow,TOP_BOTTOM,0x0006090e,0x3506090e,0xa906090e,0xdc06090e,0xf6090e15);
+            int edge=v.fill==0?0x26ffffff:HomeRenderer.COLORS[v.fill];
+            if(selected&&v.frame==1)edge=h.focusColor(v);
+            s.shape(x,y,width,height,h.radius(),0,edge,edge==0x26ffffff?1:5);
+        }
         if(wrap)s.label(title,x+18,y+height-75,width-36,66,size,Color.WHITE,true,2,false);
         else s.text(title,x+18,y+height-54,width-36,41,size,Color.WHITE,true);
         s.font(v.font);
-        if(transparency!=CellAppearance.DEFAULT)s.textShadow(1.2f,0f,Color.BLACK);
+        if(shortcut)s.textShadow(1.2f,0f,Color.BLACK);
     }
 
     static void cinema(HomeRenderer h,int heroIndex) {
@@ -105,7 +104,7 @@ final class FeatureHome {
         h.s.font(v.font);
         h.s.text(sources,68+width,275,842-width,46,h.fit(sources,833-width,17+h.extra,15),FG,true);
         h.s.textShadow(3.2f,0xe0000000);
-        if(h.edit==null)h.s.action(HomeRenderer.pointerKey(hero,0),action+" · "+title,48,y,width,height,h.row==hero,
+        if(h.edit==null)h.s.action(action+" · "+title,48,y,width,height,h.row==hero,
             ()->h.model.select(hero,0),h.host::open,h.host::context);
 
         if(heroIndex+1<h.rows.size()) {

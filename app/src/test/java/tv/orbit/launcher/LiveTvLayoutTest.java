@@ -33,7 +33,9 @@ public final class LiveTvLayoutTest {
     public static void main(String[] args) {
         loadsSavedLayout();
         loadsOlderFormats();
+        ignoresLegacyPointerSwitch();
         blocksLegacyTabs();
+        fitsWatchNextCardsAndKeepsSelectionVisible();
         System.out.println("LiveTvLayoutTest passed");
     }
 
@@ -60,7 +62,7 @@ public final class LiveTvLayoutTest {
         assert restored.modes[2].start.equals("program:14") && restored.modes[2].startRow.equals("channel:7");
         assert restored.styles.size() == 2 && restored.styles.get("slot0|1").buttonSize == 2;
         assert restored.styles.get("channel:7|program:14").frame == 3;
-        assert restored.screensaverMinutes == 5 && !restored.airMouse && !restored.weatherEnabled;
+        assert restored.screensaverMinutes == 5 && !restored.weatherEnabled;
         assert restored.weatherCity.name.equals("Казань") && restored.homeAction == 2;
         assert restored.appTransparency == 75 && restored.channelTransparency == 25;
         assert restored.playNext && !restored.content;
@@ -82,6 +84,18 @@ public final class LiveTvLayoutTest {
         assert legacy.here().start.isEmpty();
     }
 
+    private static void ignoresLegacyPointerSwitch() {
+        String enabled = OLD_V2.replace("1:55:false5:false6:Казань", "1:54:true5:false6:Казань");
+        assert !enabled.equals(OLD_V2);
+        Layout profile = Layout.decode(enabled);
+        assert profile.screensaverMinutes == 5 && !profile.weatherEnabled;
+        assert profile.weatherCity.name.equals("Казань");
+        assert profile.appTransparency == 75 && profile.channelTransparency == 25;
+        assert profile.playNext && !profile.content;
+        assert LayoutProfile.capture(profile).encode().equals(LayoutProfile.capture(Layout.decode(OLD_V2)).encode())
+            : "Changing the removed pointer switch must not change the loaded profile";
+    }
+
     private static void blocksLegacyTabs() {
         Layout fresh = new Layout();
         assert fresh.nav.equals(Arrays.asList("home", "search", "all", "timer", "settings"));
@@ -89,5 +103,26 @@ public final class LiveTvLayoutTest {
         WidgetOrder.insert(fresh, "input/live");
         WidgetOrder.insert(fresh, "inputs");
         assert fresh.nav.equals(Arrays.asList("home", "search", "all", "inputs", "timer", "settings"));
+    }
+
+    private static void fitsWatchNextCardsAndKeepsSelectionVisible() {
+        int capacity = HomeRenderer.PLAY_NEXT_CAPACITY;
+        int width = HomeRenderer.PLAY_NEXT_WIDTH;
+        int height = HomeRenderer.PLAY_NEXT_HEIGHT;
+        int gap = HomeRenderer.PLAY_NEXT_GAP;
+        assert capacity == 3;
+        assert 2 * HomeRenderer.MARGIN + capacity * width + (capacity - 1) * gap == 960;
+        assert width / (float) height > 2.4f && width / (float) height < 2.5f;
+        assert gap >= 14 : "Keep clearance for the focus outline";
+        assert 366 + 31 + height + 7 <= 520 : "Leave room under the focused card in the grid";
+        assert HomeRenderer.playNextStart(0, 0) == 0;
+        for (int count = 1; count <= 8; count++) {
+            for (int column = 0; column < count; column++) {
+                int start = HomeRenderer.playNextStart(column, count);
+                assert start >= 0 && start <= Math.max(0, count - capacity);
+                assert start <= column && column < start + capacity;
+                assert start == Math.max(0, column - capacity + 1);
+            }
+        }
     }
 }

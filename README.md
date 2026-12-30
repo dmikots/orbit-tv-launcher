@@ -2,21 +2,33 @@
 
 Бесплатный главный экран для **Android TV** и **Google TV**. В Orbit нет рекламы, подписок и платных функций.
 
-## Скачать Orbit 1.0.0
+## Скачать Orbit 1.1.0
 
-- [**Home**](https://github.com/dmikots/orbit-tv-launcher/releases/download/v1.0.0/Orbit-TV-1.0.0-Home.apk) можно выбрать главным экраном, если телевизор разрешает его менять.
-- [**Preview**](https://github.com/dmikots/orbit-tv-launcher/releases/download/v1.0.0/Orbit-TV-1.0.0-Preview.apk) открывается из списка приложений. Подойдёт, чтобы попробовать Orbit без смены главного экрана.
+- [**Home**](https://github.com/dmikots/orbit-tv-launcher/releases/download/v1.1.0/Orbit-TV-1.1.0-Home.apk) можно выбрать главным экраном, если телевизор разрешает его менять.
+- [**Preview**](https://github.com/dmikots/orbit-tv-launcher/releases/download/v1.1.0/Orbit-TV-1.1.0-Preview.apk) открывается из списка приложений. Подойдёт, чтобы попробовать Orbit без смены главного экрана.
 
-Выберите один APK и откройте его на телевизоре с Android 6 или новее. Если у вас уже стоит тестовая версия Orbit, сначала прочитайте [примечания к выпуску](https://github.com/dmikots/orbit-tv-launcher/releases/tag/v1.0.0).
+Выберите один APK и откройте его на телевизоре с Android 6 или новее. Если у вас уже стоит тестовая версия Orbit, сначала прочитайте [примечания к выпуску](https://github.com/dmikots/orbit-tv-launcher/releases/tag/v1.1.0).
 
-![Главный экран Orbit с приложениями и входами](media/home.png)
+![Приложения и ряд «Продолжить просмотр» на главной Orbit](media/home.png)
+
+## Продолжить просмотр
+
+Откройте **Настройки → Главный экран → Продолжить просмотр**. Если Android запросит доступ к списку телепрограмм, разрешите чтение. В ряду появятся фильмы и сериалы из приложений, которые передают телевизору данные о просмотре. Выберите карточку и нажмите ОК, чтобы вернуться в приложение.
+
+В пункте **«Скрывать карточки через»** можно выбрать 1, 3, 7, 14, 30 или 90 дней с последнего просмотра. Например, если вы выбрали 7 дней и продолжили смотреть фильм в пятницу, карточка останется до следующей пятницы. История в видеосервисе сохранится.
+
+По умолчанию выбран вариант «Не скрывать». Если приложение не передало дату просмотра, карточка останется в ряду. На снимках показаны примеры с тестового телевизора.
+
+<p>
+  <img src="media/watch-next.png" alt="Выбранный выпуск с обложкой, источником и прогрессом" width="49%">
+  <img src="media/period.png" alt="Выбор срока показа карточек" width="49%">
+</p>
 
 ## Как настроить Orbit
 
 - **Приложения.** Выделите плитку на главной и удерживайте ОК. Выберите «Переместить» или «Удалить с ТВ». Удаление нужно подтвердить в системном окне. Для предустановленных приложений откройте «Сведения в Android», чтобы узнать, что разрешает телевизор.
 - **Обои и погода.** В разделе «Оформление» можно выбрать фон, настроить прозрачность плиток и сменить город. В Orbit есть 20 видеозаставок. Можно поставить своё фото, если на телевизоре есть галерея.
 - **Профили.** В разделе «Главный экран» расставьте приложения рядами или выберите сетку. Можно сохранить до трёх раскладок.
-- **Продолжить просмотр.** На Android 8 и новее включите «Продолжить просмотр на главной». Ряд появится, если телевизор передаёт Orbit сведения о незавершённых просмотрах.
 - **Таймер.** Выберите часы на главной и задайте время. Для сигнала поверх фильма разрешите показ поверх других приложений. Без этого доступа напоминание появится при возврате в Orbit.
 
 <p>
@@ -37,8 +49,8 @@
 <details>
 <summary>English</summary>
 
-Orbit is a free home screen for Android TV and Google TV. It has no ads, subscriptions or paid features. Arrange your apps, choose a wallpaper and switch to available HDMI inputs. On compatible TVs, you can resume films and shows from supported apps.
+Orbit is a free home screen for Android TV and Google TV. It has no ads, subscriptions or paid features. Arrange your apps, choose a wallpaper and switch to available HDMI inputs. On compatible TVs, resume films and shows from supported apps. You can hide cards after 1, 3, 7, 14, 30 or 90 days since you last watched. By default, Orbit keeps all available cards.
 
-[Download Orbit 1.0.0](https://github.com/dmikots/orbit-tv-launcher/releases/tag/v1.0.0). Choose Home to set Orbit as your launcher on compatible TVs, or Preview to try it as a regular app.
+[Download Orbit 1.1.0](https://github.com/dmikots/orbit-tv-launcher/releases/tag/v1.1.0). Choose Home to set Orbit as your launcher on compatible TVs, or Preview to try it as a regular app.
 
 </details>

@@ -161,16 +161,19 @@ final class MenuRenderer {
             return;
         }
         if(p.name.equals("Приватность")) {
-            String hovered=s.hoveredTarget();
-            if(hovered!=null)for(int i=0;i<p.entries.size();i++)if(hovered.equals(menuPointerKey(p.entries.get(i),i))) {
-                name=clean(p.entries.get(i).name);
-                break;
-            }
             if(name.equals("Назад"))previewCaption(s,"Приватность","Возврат к настройкам Orbit.");
             else previewCaption(s,"Видимость списка «Моё»",p.hint);
             return;
         }
 
+        if(p.name.equals(Editor.HOME_SCREEN) && name.equals(PlayNextAccess.TITLE)) {
+            previewCaption(s,name,a.playNext.hint(layout));
+            return;
+        }
+        if(p.name.equals(Editor.HOME_SCREEN) && name.startsWith(PlayNextAccess.PERIOD+"   ·   ")) {
+            previewCaption(s,"Срок показа",PlayNextAccess.PERIOD_HINT);
+            return;
+        }
         String title=previewTitle(p,name);
         String hint=p.hint;
         if(name.equals("Выбрать фотографию"))hint="Выберите фото для фона главного экрана.";
@@ -184,8 +187,6 @@ final class MenuRenderer {
             else hint="Выбранная кнопка выделена рамкой.";
         }
         if(p.previewKey.isEmpty() && p.name.equals("Оформление"))hint=appearanceHint(name,layout);
-        if(p.name.equals("Пульт и запуск") && name.equals("Аэромышь"))
-            hint="Наведите указатель на плитку и нажмите ОК. Стрелки работают как обычно.";
         if(!p.previewKey.isEmpty() && a.home.items(layout.here(),p.previewKey).isEmpty()
             && !p.previewKey.startsWith("slot") && !p.previewKey.equals("top"))hint="Пока нет карточек. На главной ряд скрыт.";
         previewCaption(s,title,hint);
@@ -194,7 +195,7 @@ final class MenuRenderer {
     private static void settingsOverview(Stage s,String name){
         switch(name) {
             case Editor.HOME_SCREEN:previewCaption(s,"Вид главного экрана","Выберите ряды или сетку. Здесь же можно сохранить раскладку.");break;
-            case "Пульт и запуск":previewCaption(s,"Управление с пульта","Настройте указатель, кнопки пульта и плитку при запуске.");break;
+            case "Пульт и запуск":previewCaption(s,"Управление с пульта","Настройте кнопки пульта и плитку при запуске.");break;
             case "Приложения и входы":previewCaption(s,"Ярлыки на главной","Выберите, какие приложения и входы будут видны.");break;
             case "Оформление":previewCaption(s,"Фон и плитки","Выберите обои, фон плиток, часы и погоду.");break;
             case "Приватность":previewCaption(s,"Что видно на главной","Выберите, показывать ли список «Моё».");break;
@@ -204,16 +205,8 @@ final class MenuRenderer {
     }
 
     private static void sampleCells(Stage s,HomeRenderer renderer,Page page,Layout current) {
-        Layout layout=current;
-        if(page.cellLevels!=null && s.hoveredTarget()!=null) {
-            for(int i=0;i<page.cellLevels.length;i++)if(s.hoveredTarget().equals(menuPointerKey(page.entries.get(i),i))) {
-                layout=current.copy();
-                layout.appTransparency=page.cellLevels[i];
-                break;
-            }
-        }
         s.previewViewport(PREVIEW_X,PREVIEW_TOP,PREVIEW_WIDTH);
-        renderer.sampleAppCells(layout,page);
+        renderer.sampleAppCells(current,page);
         s.viewport(false);
         previewCaption(s,"На главном экране","0% — сплошной фон. 100% — прозрачный.");
     }
@@ -428,7 +421,7 @@ final class MenuRenderer {
         if(name.startsWith("Переместить"))return "move";
         if(name.startsWith("Закрепить")||name.startsWith("Сделать стартовым"))return "pin";
         if(name.startsWith("Кино")||name.startsWith("Фильмы")||name.equals("Сериалы"))return "play";
-        if(name.startsWith("Продолжить"))return "edit";
+        if(name.equals(PlayNextAccess.TITLE))return "play";
         if(name.startsWith("Новый поиск"))return "search";
         return "rows";
     }
@@ -450,7 +443,6 @@ final class MenuRenderer {
             case "Плитки и подписи":return "apps";
             case "Верхнее меню":return "menu";
             case "Погода":return "weather";
-            case "Аэромышь":return "remote";
             case "Найти город":return "search";
             case "Дата":return "calendar";
             case "Автозапуск":case "Длительность окна":case "Свой интервал":case "Интервал":return "clock";
@@ -602,8 +594,8 @@ final class MenuRenderer {
             boolean visibility=name.equals("Скрыть на главной")||name.equals("Добавить на главную");
             on=first?!layout.restore&&layout.here().start.isEmpty():visibility?name.startsWith("Скрыть"):e.name.startsWith("✓");
             if(visibility || marked && (p.name.equals("Оформление")||p.name.equals("Приватность")||
-                    name.equals("Кино на главной")||name.equals("Часы")||name.equals("Дата")||name.equals("Крупный текст")||
-                    name.equals("Запоминать фокус")||name.equals("Показывать на главной")||name.equals("Аэромышь")))kind=SWITCH;
+                    name.equals("Кино на главной")||name.equals(PlayNextAccess.TITLE)||name.equals("Часы")||name.equals("Дата")||name.equals("Крупный текст")||
+                    name.equals("Запоминать фокус")||name.equals("Показывать на главной")))kind=SWITCH;
             else if(first || marked && (p.kind==Page.Kind.HOME_LAYOUT||p.cellLevels!=null||
                     p.previewKey.isEmpty()&&(p.name.equals("Обои")||p.name.equals("Пульт и запуск"))))kind=RADIO;
             else if(marked)kind=CHECK;
@@ -669,11 +661,9 @@ final class MenuRenderer {
             y+=item.height+gap;
         }
     }
-    private static String menuPointerKey(Entry entry,int index) { return "menu:"+index+":"+entry.name; }
     private static void drawItem(Stage s,Page page,int index,Item row,int left,int width,int y,boolean selected,boolean settings) {
         Entry e=page.entries.get(index);
-        String key=menuPointerKey(e,index);
-        boolean focused=s.actionFocused(key,selected);
+        boolean focused=selected;
         int h=row.height;
         int right=left+width;
         float mid=y+h/2f;
@@ -721,7 +711,7 @@ final class MenuRenderer {
         String state=row.kind==SWITCH?(row.on?", включено":", выключено"):
             row.kind==CHECK||row.kind==RADIO?(row.on?", выбрано":", не выбрано"):"";
         String label=row.detail.isEmpty()?row.text:row.text+", "+row.detail;
-        s.action(key,label+state,left,y,width,h,selected,()->page.select(index),e.run,e.hold);
+        s.action(label+state,left,y,width,h,selected,()->page.select(index),e.run,e.hold);
     }
 }
 

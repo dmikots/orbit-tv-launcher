@@ -42,7 +42,6 @@ final class Layout {
     static String styleKey(String row,int column) {return row+"|"+column;}
     final List<String> nav=new ArrayList<>(Arrays.asList("home","search","all","timer","settings"));
     final Mode[] modes = {new Mode(), new Mode(), new Mode()};
-    boolean airMouse = true;
     int appTransparency=CellAppearance.DEFAULT, channelTransparency=CellAppearance.DEFAULT;
     boolean weatherEnabled = true;
     boolean playNext = true;
@@ -154,7 +153,8 @@ final class Layout {
             w.put(e.getKey());w.put(e.getValue().buttonSize);
         }
         w.put(screensaverMinutes);
-        w.put(airMouse);w.put(weatherEnabled);
+        w.put(false); // Reserved for the retired pointer setting.
+        w.put(weatherEnabled);
         w.put(weatherCity.name);w.put(weatherCity.area);
         w.put(weatherCity.latitude);w.put(weatherCity.longitude);
         // Keep the legacy channel transparency value in its original field.
@@ -211,7 +211,8 @@ final class Layout {
             }
             if(r.pos<data.length()) l.screensaverMinutes=LoopScenes.IDLE_MINUTES[LoopScenes.idleIndex(r.number())];
             if(r.pos<data.length()) {
-                l.airMouse=r.bool();l.weatherEnabled=r.bool();
+                r.bool(); // Consume the pointer setting in older layouts.
+                l.weatherEnabled=r.bool();
                 String name=r.get(),area=r.get(),latitude=r.get(),longitude=r.get();
                 try {
                     if(!name.equals(WeatherCity.MOSCOW.name) || !area.isEmpty()

@@ -58,11 +58,11 @@ final class Editor {
         changes.apply();
         if(a.layout.mode!=value.mode)home.reset();
         a.layout=value;
+        if(previous.playNext!=value.playNext)a.playNext.sync();
         OrbitMetrics.report(a,LAYOUT_UPDATED);
         if(previous.wallpaper!=value.wallpaper || !previous.photo.equals(value.photo))OrbitMetrics.report(a,WALLPAPER_CHANGED);
         if(previous.weatherEnabled!=value.weatherEnabled || !previous.weatherCity.sameLocation(value.weatherCity))
             OrbitMetrics.report(a,SETTING_CHANGED,SETTING_WEATHER);
-        if(previous.airMouse!=value.airMouse)OrbitMetrics.report(a,SETTING_CHANGED,SETTING_AIR_MOUSE);
         if(previous.largeText!=value.largeText)OrbitMetrics.report(a,SETTING_CHANGED,SETTING_TEXT_SIZE);
         if(previous.mode!=value.mode)OrbitMetrics.report(a,SETTING_CHANGED,SETTING_HOME_MODE);
         if(previous.appTransparency!=value.appTransparency)OrbitMetrics.report(a,SETTING_CHANGED,SETTING_APP_TRANSPARENCY);
@@ -137,10 +137,24 @@ final class Editor {
             else p.add("Ряды и источники",rows::list);
             p.add(check(draft.content)+"Кино на главной",()->{draft.content=!draft.content;a.draw();});
             if(android.os.Build.VERSION.SDK_INT>=26)
-                p.add(check(draft.playNext)+"Продолжить просмотр на главной",()->setPlayNextVisible(!draft.playNext));
+                p.add(check(a.playNext.active(draft))+PlayNextAccess.TITLE,()->a.playNext.select(!a.playNext.active(draft)));
+            if(a.playNext.active(draft))
+                p.add(PlayNextAccess.PERIOD+"   ·   "+a.playNext.period().label,this::playNextPeriod);
             p.add("Профили экрана",this::profiles);
             p.add("Назад",a::pop);
         });
+    }
+    private void playNextPeriod() {
+        Page options=new Page("Срок показа",PlayNextAccess.PERIOD_HINT,p->{
+            for(WatchNextPeriod period:WatchNextPeriod.values())
+                p.add(check(period==a.playNext.period())+period.label,()->{
+                    a.playNext.setPeriod(period);
+                    a.pop();
+                });
+        });
+        options.position=a.playNext.period().ordinal();
+        options.preview=true;
+        a.push(options);
     }
     void modes() {
         candidate=draft.mode;
@@ -151,7 +165,7 @@ final class Editor {
                 page.add(check(draft.mode==i)+Layout.NAMES[i],()->{draft.mode=mode;candidate=-1;a.pop();});
             }
         },Page.Kind.HOME_LAYOUT);
-        p.pointerSelection=position->candidate=position;
+        p.selectionChanged=position->candidate=position;
         p.step=(x,y)->candidate=Math.max(0,Math.min(2,candidate+x+y));
         p.cancel=()->{candidate=-1;a.pop();};
     }

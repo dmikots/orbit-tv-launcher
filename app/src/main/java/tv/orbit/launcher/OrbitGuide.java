@@ -45,6 +45,22 @@ final class OrbitGuide {
         return hasEntries?PlayNext.VISIBLE:PlayNext.EMPTY;
     }
 
+    static boolean playNextActive(boolean selected,boolean allowed) {
+        return selected && allowed;
+    }
+    static String playNextAccessHint(boolean denied,boolean settings) {
+        if(settings)return "Доступ закрыт. Нажмите ОК, чтобы открыть настройки Orbit и разрешить чтение списка телепрограмм.";
+        if(denied)return "Доступ не предоставлен. Нажмите ОК, чтобы повторить запрос.";
+        return "Чтобы показать недосмотренные фильмы и сериалы, Orbit запросит доступ к списку телепрограмм.";
+    }
+    static String playNextStatus(boolean enabled,boolean loaded,boolean failed,boolean hasItems) {
+        if(!enabled)return "Включите, чтобы видеть на главной недосмотренные фильмы и сериалы.";
+        if(!loaded)return "Проверяем список на телевизоре…";
+        if(failed)return "Телевизор не передал список. Попробуйте позже.";
+        return hasItems?"Выберите фильм или серию на главной, чтобы вернуться к просмотру."
+            :"Пока нечего продолжать. Здесь появятся фильмы и сериалы из приложений с поддержкой Play Next.";
+    }
+
     static String playNextDescription(PlayNext state) {
         return state==PlayNext.UNSUPPORTED
             ?"На этой версии Android TV список недосмотренных фильмов и сериалов недоступен."

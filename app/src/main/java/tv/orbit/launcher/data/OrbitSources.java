@@ -147,9 +147,10 @@ public final class OrbitSources {
         return new PreviewChannels(context, this).read();
     }
 
-    public List<ContinueWatching> continueWatching() {
+    /** Null denotes an unavailable TV provider, an empty list means no resumable entries. */
+    public List<ContinueWatching> continueWatching(WatchNextPeriod period) {
         if (Build.VERSION.SDK_INT < 26) return Collections.emptyList();
-        return new WatchNext(context, this).read();
+        return new WatchNext(context, this).read(period);
     }
 
     /** Resolve within the publisher package. Never fall through to a browser or chooser. */

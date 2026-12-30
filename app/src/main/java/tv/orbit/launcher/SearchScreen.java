@@ -90,14 +90,6 @@ final class SearchScreen {
         if(item instanceof Film) a.details((Film)item);
         else a.launch((TvApp)item);
     }
-    boolean scroll(float x,int dx,int dy) {
-        if(x<350 || results.isEmpty())return false;
-        int previous=nav.result;
-        if(nav.result<0)nav.result=0;
-        for(int i=0;i<Math.max(Math.abs(dx),Math.abs(dy));i++)
-            nav.move(Integer.signum(dx),Integer.signum(dy),results.size());
-        return previous!=nav.result;
-    }
     boolean key(KeyEvent event) {
         int code=event.getKeyCode();
         int x=code==KeyEvent.KEYCODE_DPAD_LEFT?-1:code==KeyEvent.KEYCODE_DPAD_RIGHT?1:0;
@@ -140,11 +132,10 @@ final class SearchScreen {
             int x=32+i*70;
             boolean selected=nav.result<0 && nav.keyboard==CONTROLS+i;
             final int key=CONTROLS+i;
-            String target="search-key:"+key;
-            boolean on=s.actionFocused(target,selected);
+            boolean on=selected;
             s.shape(x,86,67,42,6,on?FG:TILE,on?FG:0xff343b45,1);
             s.label(controls[i],x,86,67,42,15,on?BG:FG,true,1,true);
-            s.action(target,controls[i],x,86,67,42,selected,()->{nav.result=-1;nav.keyboard=key;},()->change(key),
+            s.action(controls[i],x,86,67,42,selected,()->{nav.result=-1;nav.keyboard=key;},()->change(key),
                     i==1?()->{erase(true);update();a.draw();}:null);
         }
         String letters=letters();
@@ -152,12 +143,11 @@ final class SearchScreen {
             int x=32+(i%6)*47,y=140+(i/6)*46;
             boolean selected=nav.result<0 && nav.keyboard==i;
             String key=String.valueOf(letters.charAt(i));
-            String target="search-key:"+i+":"+key;
-            boolean on=s.actionFocused(target,selected);
+            boolean on=selected;
             s.shape(x,y,42,40,5,on?FG:TILE,on?FG:0xff343b45,1);
             s.label(key,x,y,42,40,19,on?BG:FG,true,1,true);
             final int index=i;
-            s.action(target,key,x,y,42,40,selected,()->{nav.result=-1;nav.keyboard=index;},()->change(index),null);
+            s.action(key,x,y,42,40,selected,()->{nav.result=-1;nav.keyboard=index;},()->change(index),null);
         }
         s.label("Удерживайте ОК на клавише ⌫, чтобы очистить запрос",32,437,278,56,14,SUB,false,3,false);
         if(results.isEmpty()) {
@@ -169,8 +159,7 @@ final class SearchScreen {
             int x=350+((i-first)%2)*290,y=112+((i-first)/2)*204;
             boolean selected=nav.result==i;
             Object item=results.get(i);
-            String target="search-result:"+i+":"+(item instanceof Film?((Film)item).id:((TvApp)item).id);
-            boolean on=s.actionFocused(target,selected);
+            boolean on=selected;
             if(on) s.shape(x-4,y-4,282,162,8,0,FG,2);
             s.box(x,y,274,154,5,TILE);
             String name=item instanceof Film?((Film)item).title:((TvApp)item).label;
@@ -182,7 +171,7 @@ final class SearchScreen {
             }
             s.text(name,x,y+159,274,23,16,on?FG:SUB,on);
             final int index=i;
-            s.action(target,name,x,y,274,182,selected,()->nav.result=index,()->open(index),null);
+            s.action(name,x,y,274,182,selected,()->nav.result=index,()->open(index),null);
         }
     }
     /** Antialiased vector symbols at any TV density. */

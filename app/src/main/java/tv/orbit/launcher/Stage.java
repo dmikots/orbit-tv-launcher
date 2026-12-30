@@ -30,14 +30,6 @@ final class Stage extends FrameLayout {
     private final ArrayList<ImageView> pictures = new ArrayList<>();
     private final ArrayList<View> panels = new ArrayList<>();
     private final ArrayList<Target> targets = new ArrayList<>();
-    private final MainActivity host;
-    private final AirPointer pointer = new AirPointer();
-    private final RemoteCursor cursor;
-    private final Runnable pointerRender = this::renderPointer;
-    private final Runnable pointerHold = this::holdPointer;
-    private Object screen;
-    private float pressX, pressY;
-    private int frame;
     private int nLabels,nImages,nPanels,nTargets,z;
     private View target;
     private final Runnable render;
@@ -49,16 +41,13 @@ final class Stage extends FrameLayout {
 
     Stage(MainActivity context,Runnable render) {
         super(context);
-        host=context;
         this.render = render;
-        cursor=new RemoteCursor(this,()->{if(pointer.clearHover())redrawPointer();});
         setBackgroundColor(BG);
         setFocusable(false);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
     }
     final ScenicMotion motion=new ScenicMotion();
     void close() {
-        clearPointer();
         motion.clear();
         if(video!=null)video.hide();
         loader.shutdownNow();
@@ -74,11 +63,7 @@ final class Stage extends FrameLayout {
         super.onSizeChanged(w,h,oldW,oldH);
         post(render);
     }
-    void begin(Object screen) {
-        if(!host.airMouseEnabled())clearPointer();
-        else if(this.screen!=screen)finishPointer(false,false);
-        this.screen=screen;
-        frame++;
+    void begin() {
         motion.begin(); focusColor=FG;
         videoUsed=false;
         loopSceneUsed=false;
@@ -120,12 +105,6 @@ final class Stage extends FrameLayout {
         }
         if(!loopSceneUsed)lastLoopPoster=null;
         hide(labels,nLabels); hide(pictures,nImages); hide(panels,nPanels); hide(targets,nTargets);
-        String hovered=pointer.hovered();
-        if(hovered!=null && !hovered.equals(key(hitTarget(pointer.x(),pointer.y())))) {
-            pointer.clearHover();
-            redrawPointer();
-        }
-        pointer.movePress(key(hitTarget(pressX,pressY)));
         if (target != null && !target.isFocused()) target.requestFocus();
     }
     private <T extends View> T place(T v,float x,float y,float w,float h) {
@@ -225,9 +204,9 @@ final class Stage extends FrameLayout {
         shape(x-4,y-4,w+8,h+8,r+4,0,focusColor,2.5f);
     }
     void action(String name,float x,float y,float w,float h,boolean selected,Runnable click,Runnable longer) {
-        action(name,name,x,y,w,h,selected,null,click,longer);
+        action(name,x,y,w,h,selected,null,click,longer);
     }
-    void action(String key,String name,float x,float y,float w,float h,boolean selected,
+    void action(String name,float x,float y,float w,float h,boolean selected,
                 Runnable focus,Runnable click,Runnable longer) {
         if(preview) return;
         if (nTargets == targets.size()) {
@@ -239,13 +218,9 @@ final class Stage extends FrameLayout {
             targets.add(v);
         }
         Target v = place(targets.get(nTargets++),x,y,w,h);
-        v.key=key;
         v.focus=focus;
         v.click=click;
         v.longer=longer;
-        LayoutParams bounds=(LayoutParams)v.getLayoutParams();
-        v.area.set(bounds.leftMargin,bounds.topMargin,bounds.leftMargin+bounds.width,bounds.topMargin+bounds.height);
-        v.pointerArea.setEmpty();
         v.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
         v.setContentDescription(name);
         v.setOnLongClickListener(longer==null ? null : it -> {v.activate(true); return true;});
@@ -253,139 +228,16 @@ final class Stage extends FrameLayout {
         v.setSelected(selected);
         if (selected) target=v;
     }
-    void actionPointerArea(float x,float y,float w,float h) {
-        if(preview || nTargets==0)return;
-        targets.get(nTargets-1).pointerArea.set(Math.round(x0+x*scale),Math.round(y0+y*scale),
-            Math.round(x0+(x+w)*scale),Math.round(y0+(y+h)*scale));
-    }
-    String hoveredTarget() { return pointer.hovered(); }
-    boolean actionFocused(String key,boolean selected) {
-        return pointer.hovered()==null || preview ? selected : key.equals(pointer.hovered());
-    }
-    private Target findTarget(String key) {
-        if(key==null)return null;
-        for(int i=0;i<nTargets;i++)if(key.equals(targets.get(i).key))return targets.get(i);
-        return null;
-    }
-    private Target hitTarget(float x,float y) {
-        int px=(int)Math.floor(x), py=(int)Math.floor(y);
-        for(int i=nTargets-1;i>=0;i--) {
-            Target v=targets.get(i);
-            if(v.area.contains(px,py) || v.pointerArea.contains(px,py))return v;
-        }
-        return null;
-    }
-    private static String key(Target v) { return v==null?null:v.key; }
-    private void redrawPointer() {
-        removeCallbacks(pointerRender);
-        postOnAnimation(pointerRender);
-    }
-    private void renderPointer() { render.run(); }
-    boolean finishPointer(boolean adopt) { return finishPointer(adopt,true); }
-    boolean finishPointer(boolean adopt,boolean hideCursor) {
-        Target hovered=findTarget(pointer.hovered());
-        boolean changed=pointer.clearHover();
-        pointer.resetWheel();
-        pointer.press(null);
-        removeCallbacks(pointerHold);
-        removeCallbacks(pointerRender);
-        if(hideCursor)cursor.hide();
-        if(adopt && hovered!=null && hovered.focus!=null)hovered.focus.run();
-        return changed;
-    }
-    void clearPointer() { finishPointer(false); }
-    private boolean mouse(MotionEvent event) {
-        return event.isFromSource(InputDevice.SOURCE_MOUSE);
-    }
-    @Override public PointerIcon onResolvePointerIcon(MotionEvent event,int pointerIndex) {
-        return mouse(event)?cursor.icon():super.onResolvePointerIcon(event,pointerIndex);
+    @Override public boolean dispatchTouchEvent(MotionEvent event) {
+        return event.isFromSource(InputDevice.SOURCE_MOUSE) || super.dispatchTouchEvent(event);
     }
     @Override protected boolean dispatchHoverEvent(MotionEvent event) {
-        if(!mouse(event))return super.dispatchHoverEvent(event);
-        if(!host.airMouseEnabled())return true;
-        int action=event.getActionMasked();
-        if(action==MotionEvent.ACTION_HOVER_EXIT) {
-            pointer.resetWheel();
-            cursor.hide();
-            if(pointer.clearHover())redrawPointer();
-        } else {
-            float x=event.getX(), y=event.getY();
-            if(!cursor.move(x,y,scale))return true;
-            host.pointerActivity(false);
-            if(pointer.hover(key(hitTarget(x,y)),x,y))redrawPointer();
-        }
-        return true;
-    }
-    @Override public boolean dispatchTouchEvent(MotionEvent event) {
-        if(!mouse(event))return super.dispatchTouchEvent(event);
-        if(!host.airMouseEnabled())return true;
-        int action=event.getActionMasked();
-        float x=event.getX(), y=event.getY();
-        Target hit=hitTarget(x,y);
-        switch(action) {
-            case MotionEvent.ACTION_DOWN:
-                int buttons=event.getButtonState();
-                if(buttons!=0 && (buttons&MotionEvent.BUTTON_PRIMARY)==0)return true;
-                removeCallbacks(pointerHold);
-                cursor.show(x,y);
-                host.pointerActivity(true);
-                pressX=x; pressY=y;
-                if(pointer.hover(key(hit),x,y))redrawPointer();
-                pointer.press(key(hit));
-                if(hit!=null && hit.longer!=null)postDelayed(pointerHold,ViewConfiguration.getLongPressTimeout());
-                break;
-            case MotionEvent.ACTION_MOVE:
-                pressX=x; pressY=y;
-                pointer.movePress(key(hit));
-                break;
-            case MotionEvent.ACTION_UP:
-                removeCallbacks(pointerHold);
-                if(pointer.release(key(hit))) {
-                    activatePointer(hit,false);
-                }
-                break;
-            case MotionEvent.ACTION_CANCEL:
-                pointer.press(null);
-                removeCallbacks(pointerHold);
-                break;
-        }
-        return true;
-    }
-    private void holdPointer() {
-        Target hit=hitTarget(pressX,pressY);
-        if(hit!=null && hit.longer!=null && pointer.hold(hit.key))activatePointer(hit,true);
-    }
-    private void activatePointer(Target hit,boolean held) {
-        finishPointer(false,false);
-        int before=frame;
-        if(held)hit.performLongClick();else hit.performClick();
-        if(before==frame)redrawPointer();
+        return event.isFromSource(InputDevice.SOURCE_MOUSE) || super.dispatchHoverEvent(event);
     }
     @Override public boolean dispatchGenericMotionEvent(MotionEvent event) {
-        if(!mouse(event) || event.getActionMasked()!=MotionEvent.ACTION_SCROLL)
-            return super.dispatchGenericMotionEvent(event);
-        if(!host.airMouseEnabled())return true;
-        cursor.show(event.getX(),event.getY());
-        host.pointerActivity(true);
-        float horizontal=event.getAxisValue(MotionEvent.AXIS_HSCROLL);
-        float vertical=event.getAxisValue(MotionEvent.AXIS_VSCROLL);
-        boolean across=Math.abs(horizontal)>Math.abs(vertical);
-        int steps=pointer.wheel(across?horizontal:-vertical,across);
-        if(steps!=0) {
-            Target hit=hitTarget(event.getX(),event.getY());
-            boolean changed=pointer.clearHover();
-            if(across && hit!=null && hit.key.startsWith("home:") && hit.focus!=null) {
-                hit.focus.run();
-                changed=true;
-            }
-            host.pointerScroll(across?steps:0,across?0:steps,(event.getX()-x0)/scale,key(hit),changed);
-        }
-        return true;
+        return event.isFromSource(InputDevice.SOURCE_MOUSE) || super.dispatchGenericMotionEvent(event);
     }
     private static final class Target extends View {
-        final Rect area=new Rect();
-        final Rect pointerArea=new Rect();
-        String key;
         Runnable focus,click,longer;
         Target(Context context) { super(context); }
         void activate(boolean held) {
@@ -407,6 +259,9 @@ final class Stage extends FrameLayout {
             });
         }
         return v;
+    }
+    void panelArt(Drawable drawable,float x,float y,float w,float h) {
+        panel(x,y,w,h).setBackground(drawable);
     }
     void icon(Drawable d,float x,float y,float size) {
         if(d==null) return;

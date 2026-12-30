@@ -16,9 +16,17 @@ public final class AppTileActionsTest {
             else if(settings)assert route==DETAILS;
             else assert route==(system?PROTECTED:UNAVAILABLE);
         }
-        assert AppActionModel.popupPosition(0,1,0,3)==1;
-        assert AppActionModel.popupPosition(1,0,1,3)==1;
+        assert AppActionModel.popupPosition(0,1,0,3)==0;
+        assert AppActionModel.popupPosition(1,0,1,3)==2;
         assert AppActionModel.popupPosition(0,-1,0,3)==0;
+        assert AppActionModel.popupPosition(0,0,-1,3)==0;
+        assert AppActionModel.popupPosition(2,0,1,3)==2;
+        assert AppActionModel.popupPosition(1,0,-1,3)==0;
+        for(int width:new int[]{207,229,247,269})for(int center:new int[]{68,90,480,892}) {
+            int left=AppActionModel.popupLeft(center,width);
+            assert left>=32 && left+width<=928;
+            assert center>=left+20 && center<=left+width-20;
+        }
         assert AppActionModel.neighbor(2,2)==1;
         assert AppActionModel.neighbor(1,4)==1;
 

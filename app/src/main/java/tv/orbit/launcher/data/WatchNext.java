@@ -21,7 +21,7 @@ final class WatchNext {
         WatchNextPrograms.COLUMN_INTENT_URI, WatchNextPrograms.COLUMN_BROWSABLE,
         WatchNextPrograms.COLUMN_THUMBNAIL_URI, WatchNextPrograms.COLUMN_POSTER_ART_URI,
         WatchNextPrograms.COLUMN_WATCH_NEXT_TYPE, WatchNextPrograms.COLUMN_LAST_PLAYBACK_POSITION_MILLIS,
-        WatchNextPrograms.COLUMN_DURATION_MILLIS
+        WatchNextPrograms.COLUMN_DURATION_MILLIS, WatchNextPrograms.COLUMN_LAST_ENGAGEMENT_TIME_UTC_MILLIS
     };
     private static final String ORDER =
         WatchNextPrograms.COLUMN_LAST_ENGAGEMENT_TIME_UTC_MILLIS + " DESC, " + WatchNextPrograms._ID + " DESC";
@@ -33,19 +33,22 @@ final class WatchNext {
         this.sources = sources;
     }
 
-    List<ContinueWatching> read() {
+    List<ContinueWatching> read(WatchNextPeriod period) {
         List<ContinueWatching> result = new ArrayList<>();
         Map<String, String> labels = new HashMap<>();
         Set<String> seen = new HashSet<>();
         try (Cursor cursor = context.getContentResolver().query(WatchNextPrograms.CONTENT_URI,
                 COLUMNS, null, null, ORDER)) {
-            if (cursor == null) return result;
+            if (cursor == null) return null;
+            long now = System.currentTimeMillis();
             int scanned = 0;
             while (result.size() < 24 && scanned++ < 250 && cursor.moveToNext()) {
                 if (cursor.getInt(4) != 1 || cursor.isNull(7)
                         || cursor.getInt(7) != WatchNextPrograms.WATCH_NEXT_TYPE_CONTINUE
                         || cursor.getType(8) != Cursor.FIELD_TYPE_INTEGER || cursor.getType(9) != Cursor.FIELD_TYPE_INTEGER
                         || cursor.getLong(8) <= 0 || cursor.getLong(8) >= cursor.getLong(9)) continue;
+                long lastEngagement = cursor.getType(10) == Cursor.FIELD_TYPE_INTEGER ? cursor.getLong(10) : 0;
+                if (period.remaining(lastEngagement, now) == 0) continue;
                 String owner = cursor.getString(1), title = cursor.getString(2);
                 if (owner == null || owner.isEmpty() || title == null || title.trim().isEmpty()) continue;
                 Intent intent = sources.publishedDestination(owner, cursor.getString(3), true);
@@ -58,11 +61,11 @@ final class WatchNext {
                 String art = sources.localPublisherImage(owner, cursor.getString(5));
                 if (art == null) art = sources.localPublisherImage(owner, cursor.getString(6));
                 ContinueWatching row = ContinueWatching.from(cursor.getLong(0), title, owner, label,
-                    intent.getComponent().getClassName(), intent.getDataString(), art, cursor.getLong(8), cursor.getLong(9));
+                    intent.getComponent().getClassName(), intent.getDataString(), art, cursor.getLong(8), cursor.getLong(9), lastEngagement);
                 if (row != null) result.add(row);
             }
         } catch (RuntimeException unavailable) {
-            // Some TVs have no provider, or allow only the preinstalled launcher to see Watch Next.
+            return null; // Distinguish an unavailable TV provider from an empty list.
         }
         return result;
     }

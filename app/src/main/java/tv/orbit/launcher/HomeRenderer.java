@@ -20,14 +20,18 @@ final class HomeRenderer {
     float extra;
     final Paint measure=new Paint(Paint.ANTI_ALIAS_FLAG);
     static final int MARGIN=48, INK=0xff0a0b0c;
+    static final int PLAY_NEXT_CAPACITY=3, PLAY_NEXT_GAP=15, PLAY_NEXT_HEIGHT=114;
+    static final int PLAY_NEXT_WIDTH=(960-2*MARGIN-(PLAY_NEXT_CAPACITY-1)*PLAY_NEXT_GAP)/PLAY_NEXT_CAPACITY;
     static final int[] ACCENT={Color.WHITE,0xff85f6ce,0xff87d8ff,0xffffca65,0xffd9adff};
     static final int[] COLORS={0,0xff212631,0xff125c82,0xff5442ae,0xff82edc4,0xffffbd53,0xffffa7be,Color.WHITE};
     static final Layout.Style PLAIN=new Layout.Style();
     final Mark antenna=new Mark("watch",FG), input=new Mark("input",FG), source=new Mark("sources",FG);
     final Mark fallback=new Mark("app",FG);
+    private final TileIcons tileIcons=new TileIcons();
     MainActivity.Page edit;
     boolean demoFocus;
-    private boolean backdrop;
+    boolean backdrop;
+    int anchorCenter,anchorBottom,anchorSize;
     HomeRenderer(MainActivity host,Home model,Stage stage) {
         this.host=host; this.model=model; this.s=stage;
         measure.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
@@ -38,6 +42,7 @@ final class HomeRenderer {
     void renderBackdrop(Layout l) { render(l,null,true); }
     private void render(Layout l,MainActivity.Page page,boolean backdrop) {
         this.backdrop=backdrop;
+        if(backdrop){anchorCenter=480;anchorBottom=264;anchorSize=88;}
         layout=l; edit=page; extra=l.largeText ? 2 : 0;
         s.focusColor=ACCENT[l.accent];
         rows=edit!=null ? model.build(l) : model.rows;
@@ -50,8 +55,8 @@ final class HomeRenderer {
         }
         row=rows.get(index);
         int anchor=Math.max(1,index);
-        if(l.mode==1) {wallpaper(null);FeatureHome.large(this);}
-        else if(l.mode==2 && (rows.get(anchor).key.equals("hero") ||
+        if(l.mode==1 && !row.key.equals(Home.PLAY_NEXT)) {wallpaper(null);FeatureHome.large(this);}
+        else if(l.mode==2 && !row.key.equals(Home.PLAY_NEXT) && (rows.get(anchor).key.equals("hero") ||
                 anchor>1 && rows.get(anchor-1).key.equals("hero") && !Home.shortcuts(row.key))) {
             FeatureHome.cinema(this,rows.get(anchor).key.equals("hero")?anchor:anchor-1);
         } else shelves();
@@ -65,21 +70,22 @@ final class HomeRenderer {
         return 0;
     }
     boolean focused(Home.Row r,int j) {
-        if(backdrop)return false;
         boolean selected=row==r && j==column(r);
-        return edit==null?s.actionFocused(pointerKey(r,j),selected):selected&&demoFocus;
-    }
-    static String pointerKey(Home.Row row,int column) {
-        return "home:"+row.key+":"+row.ids.get(column);
+        return selected && (edit==null || demoFocus);
     }
     boolean styledFocus(){return edit==null||s.preview&&(edit.widgetRow.isEmpty()||Widgets.previewsStyle(edit));}
     String label(String id){return model.label(layout.here(),id);}
     void hit(Home.Row r,int j,int x,int y,int w,int h) {
         if(edit!=null)return;
+        if(backdrop && row==r && j==column(r)) {
+            anchorCenter=x+w/2;
+            anchorBottom=y+h;
+            anchorSize=Math.min(w,h);
+        }
         String id=r.ids.get(j), name=label(id);
         ContinueWatching next=model.continuation(id);
         if(next!=null)name+=" · "+next.source+" · "+next.percent+"%";
-        s.action(pointerKey(r,j),name,x,y,w,h,row==r&&j==column(r),
+        s.action(name,x,y,w,h,row==r&&j==column(r),
             ()->model.select(r,j),host::open,host::context);
     }
     float fit(String text,float width,float desired,float min) {
@@ -97,6 +103,14 @@ final class HomeRenderer {
     int fill(Layout.Style v,boolean selected,int normal) {
         if(selected && v.frame==1)return focusColor(v);
         return v.fill==0?normal:COLORS[v.fill];
+    }
+    void glassCell(int x,int y,int w,int h,int radius,int color,int transparency) {
+        int base=CellAppearance.fill(color,transparency);
+        if((base>>>24)==0)return;
+        s.roundedShade(x,y,w,h,radius,TOP_BOTTOM,
+            CellAppearance.lightened(base,42),CellAppearance.lightened(base,12),base,
+            CellAppearance.lightened(base,5),CellAppearance.lightened(base,23));
+        s.shape(x,y,w,h,radius,0,CellAppearance.fade(0x43f4ebdc,transparency),.85f);
     }
     void frame(Layout.Style v,int x,int y,int w,int h,int radius){
         int c=focusColor(v);
@@ -264,18 +278,6 @@ final class HomeRenderer {
         String id=main.ids.get(column(main));
         Film film=model.film(id);Program program=model.program(id);
         wallpaper(film!=null?film.backdrop:program!=null?program.artUri:null);
-        if(edit==null && s.hoveredTarget()!=null) {
-            String hovered=s.hoveredTarget();
-            for(int r=1;r<rows.size();r++) {
-                Home.Row candidate=rows.get(r);
-                for(int i=0;i<candidate.ids.size();i++)if(hovered.equals(pointerKey(candidate,i))) {
-                    main=candidate;
-                    id=candidate.ids.get(i);
-                    film=model.film(id);
-                    program=model.program(id);
-                }
-            }
-        }
         String title=label(id);
         ContinueWatching resume=model.continuation(id);
         boolean cinema=film!=null||program!=null;
@@ -285,7 +287,7 @@ final class HomeRenderer {
             s.textShadow(3.2f,0xe8000000);
             s.label(title,46,116,755,74,29+extra,Color.WHITE,true,2,false);
             s.textShadow(4f,0xc8000000);
-            s.text(resume.source,49,194,665,25,17+extra,FG,false);
+            s.text(resume.source+"   ·   "+resume.percent+"%",49,194,665,25,17+extra,FG,false);
             s.textShadow(3.2f,0xe8000000);
         } else {
             if(layout.titles){
@@ -321,30 +323,58 @@ final class HomeRenderer {
         else drawRow(r,top+(layout.titles?36:20),count);
     }
 
+    static int playNextStart(int column,int count) {
+        return Math.max(0,Math.min(column,count-1)-PLAY_NEXT_CAPACITY+1);
+    }
+
+    private String playNextTitle(String title,int width,float size) {
+        // Some TV fonts split a compound word in the middle even when both halves fit.
+        int split=title.indexOf('-')+1;
+        if(split<2 || split>=title.length() || title.indexOf(' ')>=0)return title;
+        measure.setTextSize(size);
+        if(measure.measureText(title)<=width || measure.measureText(title,0,split)>width ||
+                measure.measureText(title,split,title.length())>width)return title;
+        return title.substring(0,split)+"\n"+title.substring(split);
+    }
+
     private void drawPlayNext(Home.Row row,int top) {
-        int gap=14,height=112,capacity=4;
-        int step=(864+gap)/capacity, width=step-gap;
-        int start=Math.max(0,Math.min(column(row)-capacity+1,row.ids.size()-capacity));
-        int end=Math.min(start+capacity,row.ids.size());
+        int width=PLAY_NEXT_WIDTH,height=PLAY_NEXT_HEIGHT,step=width+PLAY_NEXT_GAP;
+        int start=playNextStart(column(row),row.ids.size());
+        int end=Math.min(start+PLAY_NEXT_CAPACITY,row.ids.size());
         for(int i=start;i<end;i++) {
             ContinueWatching item=model.continuation(row.ids.get(i));
-            int x=MARGIN+(i-start)*step,rad=radius();
+            int x=MARGIN+(i-start)*step,rad=radius()+4;
             Layout.Style v=style(row,i);
             boolean on=focused(row,i);
-            int bg=fill(v,on&&styledFocus(),0xff192938);
-            s.box(x,top,width,height,rad,bg);
-            boolean art=s.art(item.artUri,x,top,width,height,rad);
-            int fg=art?FG:foreground(bg), muted=fg==INK?0xff304356:SUB;
-            if(art) {
-                s.shade(x+2,top+25,width-4,height-27,TOP_BOTTOM,0x00081119,0xcf080f17,0xf1081019);
-            } else {
-                s.icon(new Mark("watch",fg),x+12,top+8,25);
+            glassCell(x,top,width,height,rad,fill(v,on&&styledFocus(),CellAppearance.APP_SHELF),layout.appTransparency);
+            s.roundedShade(x,top,width,height,rad,TOP_BOTTOM,0x7507090c,0x6507090c,0x9207090c);
+            s.shape(x,top,width,height,rad,0,0x52ffffff,1);
+            Drawable icon=null;
+            for(TvApp app:model.apps)if(!app.input && item.publishedBy(app.packageName)) {
+                icon=app.icon;
+                if(icon!=null)break;
             }
-            s.label(item.title,x+12,top+35,width-24,43,16+extra,fg,true,2,false);
-            s.text(item.source,x+12,top+79,width-68,20,13+extra,muted,false);
-            s.label(item.percent+"%",x+width-49,top+79,38,20,13+extra,fg,true,1,true);
-            s.box(x+12,top+101,width-24,4,2,fg==INK?0xff809298:0xff546472);
-            s.box(x+12,top+101,Math.max(3,Math.round((width-24)*item.percent/100f)),4,2,fg==INK?0xff126457:0xff9ce8d6);
+            int pad=9, cover=height-2*pad;
+            if(!s.art(item.artUri,x+pad,top+pad,cover,cover,12)) {
+                if(icon!=null)s.icon(icon,x+pad+2,top+pad+2,cover-4);
+                else s.icon(fallback,x+pad+24,top+pad+24,cover-48);
+            }
+            int left=x+pad+cover+14, room=x+width-13-left;
+            int sourceLeft=left;
+            if(icon!=null) {
+                s.icon(icon,left,top+12,22);
+                sourceLeft+=28;
+            }
+            String source=item.source;
+            int separator=source.indexOf(" · ");
+            if(separator>0)source=source.substring(0,separator);
+            int sourceRoom=room-(sourceLeft-left);
+            s.text(source,sourceLeft,top+11,sourceRoom,24,fit(source,sourceRoom,14+extra,12+extra),FG,true);
+            s.textShadow(2.5f,0xee000000);
+            s.label(playNextTitle(item.title,room,18+extra),left,top+41,room,50,18+extra,Color.WHITE,true,2,false);
+            s.textShadow(2.5f,0xdd000000);
+            s.box(left,top+height-17,room,5,2.5f,0x5cffffff);
+            s.box(left,top+height-17,item.progressWidth(room),5,2.5f,0xfffffbf4);
             if(on)frame(v,x,top,width,height,rad);
             hit(row,i,x,top,width,height);
         }
@@ -391,16 +421,17 @@ final class HomeRenderer {
             int x=MARGIN+(i-start)*step+(width-w)/2,top=y+(height-h)/2,rad=radius();
             TvApp app=apps?model.app(id):null;
             int bg=fill(v,styled,apps?CellAppearance.APP_SHELF:TILE);
-            if(apps && !inputs && (id.equals("all") || app!=null && !app.input) && !(styled && v.frame==1))
-                bg=CellAppearance.fill(bg,layout.appTransparency);
-            s.box(x,top,w,h,rad,bg);
+            int transparency=apps && (id.equals("all") || app!=null && !app.input) && !(styled && v.frame==1)
+                ?layout.appTransparency:CellAppearance.DEFAULT;
+            if(apps)glassCell(x,top,w,h,rad,bg,transparency);
+            else s.box(x,top,w,h,rad,bg);
             if(apps){
                 Integer chosen=layout.here().sizes.get(id);
                 int icon=chosen==null?1:chosen;
                 int side=Math.round(h*(app==null||app.input?.46f+(icon-1)*.09f:icon==0?.62f:icon==1?.84f:.98f));
                 if(v.fill!=0 || v.frame==1 && styled)side=Math.min(side,h-12);
                 int ix=x+(w-side)/2,iy=top+(h-side)/2;
-                if(app!=null && app.icon!=null && !app.input)s.icon(app.icon,ix,iy,side);
+                if(app!=null && app.icon!=null && !app.input)s.icon(tileIcons.get(app.icon),ix,iy,side);
                 else {
                     String mark=app==null?"all":id.equals("input/sources")?"sources":"input";
                     s.icon(new Mark(mark,foreground(bg)),ix,iy,side);
@@ -412,7 +443,7 @@ final class HomeRenderer {
                 if(v.fill!=0 || styled && v.frame==1)s.shape(x,top,w,h,rad,0,bg,6);
             }
             if(on)frame(v,x,top,w,h,rad);
-            if(layout.labels){
+            if(layout.labels && !(on && backdrop)){
                 String caption=id.equals("all")?"Все":title;
                 float size=fit(caption,width+3,15.5f+extra+(v.size-1)*2,13+(v.size-1));
                 s.label(caption,MARGIN+(i-start)*step-4,y+height+9,width+8,26,size,styled?Color.WHITE:0xffe6ebf4,styled,1,apps);
@@ -420,18 +451,13 @@ final class HomeRenderer {
                 s.textShadow(1.2f,0f,Color.BLACK);
             }
             hit(r,i,x,top,w,h);
-            if(edit==null && layout.labels)
-                s.actionPointerArea(MARGIN+(i-start)*step-4,y+height+9,width+8,26);
         }
         if(start>0)rowArrow(r,start-1,22,y,height,false);
         if(start+n<r.ids.size())rowArrow(r,start+n,920,y,height,true);
     }
     private void rowArrow(Home.Row row,int column,int x,int y,int height,boolean next) {
-        String key="shelf:"+row.key+":"+next;
-        boolean hover=edit==null && s.actionFocused(key,false);
-        if(hover)s.box(x-5,y+height/2-20,28,40,9,0xc6212c3c);
         s.text(next?"›":"‹",x,y,18,height,23,FG,true);
-        if(edit==null)s.action(key,next?"Следующие карточки":"Предыдущие карточки",x-5,y+height/2-28,28,56,
+        if(edit==null)s.action(next?"Следующие карточки":"Предыдущие карточки",x-5,y+height/2-28,28,56,
             false,()->model.select(row,column),host::draw,null);
     }
     String providers(Film f,String key) {
@@ -446,9 +472,8 @@ final class HomeRenderer {
     final Mark prefs=new Mark("settings",FG);
     void shortcut(TvApp app,int x,int y,int size){
         if(!app.input && app.icon!=null){
-            s.icon(app.icon,x,y,size);return;
+            s.icon(tileIcons.get(app.icon),x,y,size);return;
         }
-        s.box(x,y,size,size,10,0xff262d37);
         Mark graphic=app.id.equals("input/sources")?source:
             app.input?input:fallback;
         float inset=size*.18f;

@@ -3,12 +3,50 @@ package tv.orbit.launcher;
 import java.util.Arrays;
 import java.util.Collections;
 import tv.orbit.launcher.data.ContinueWatching;
+import tv.orbit.launcher.data.WatchNextPeriod;
 
 public final class PlayNextTest {
     public static void main(String[] args) {
+        for (boolean oldFlag : new boolean[]{true, false}) {
+            assert !OrbitGuide.playNextActive(oldFlag, false);
+            assert OrbitGuide.playNextActive(oldFlag, true) == oldFlag;
+        }
+        assert OrbitGuide.playNextAccessHint(false, false).contains("телепрограмм");
+        assert OrbitGuide.playNextAccessHint(true, false).contains("повторить");
+        assert OrbitGuide.playNextAccessHint(true, true).contains("настройки");
+        assert !OrbitGuide.playNextStatus(true, true, true, false).equals(
+                OrbitGuide.playNextStatus(true, true, false, false));
+        assert OrbitGuide.playNextStatus(false, true, false, true).contains("Включите");
+        long now = 1_800_000_000_000L, day = 86_400_000L;
+        assert WatchNextPeriod.fromDays(-1) == WatchNextPeriod.NEVER;
+        assert WatchNextPeriod.fromDays(2) == WatchNextPeriod.NEVER;
+        assert WatchNextPeriod.NEVER.remaining(1, now) == Long.MAX_VALUE;
+        for (int days : new int[]{1,3,7,14,30,90}) {
+            WatchNextPeriod period = WatchNextPeriod.fromDays(days);
+            assert period.days == days;
+            long boundary = now - day * days;
+            assert period.remaining(boundary - 1, now) == 0;
+            assert period.remaining(boundary, now) == 0;
+            assert period.remaining(boundary + 1, now) == 1;
+            assert period.remaining(now, now) == day * days;
+            assert period.remaining(now - day * 100, now) == 0;
+            assert period.remaining(now - 1, now) > 0;
+            assert period.remaining(0, now) == Long.MAX_VALUE;
+            assert period.remaining(-1, now) == Long.MAX_VALUE;
+            assert period.remaining(Long.MAX_VALUE, now) > 0;
+        }
         ContinueWatching episode = entry(1, 150, 500);
         ContinueWatching film = entry(2, 200, 500);
         assert episode.percent == 30;
+        assert episode.sameDestination(entry(1, 200, 500));
+        assert !episode.sameDestination(null);
+        assert !episode.sameDestination(film);
+        assert !episode.sameDestination(ContinueWatching.from(1,"Серия","tv.example","Источник",
+            "tv.example.Art","example://series/new",null,200,500,0));
+        assert episode.publishedBy("tv.example");
+        assert !episode.publishedBy("tv.example.other");
+        assert episode.progressWidth(240)==72;
+        assert entry(3,1,1000).progressWidth(240)>=3;
         assert entry(3, 0, 1000) == null;
         assert entry(3, 1000, 1000) == null;
         assert entry(3, 500, -1) == null;
@@ -77,6 +115,6 @@ public final class PlayNextTest {
 
     private static ContinueWatching entry(long id, long position, long duration) {
         return ContinueWatching.from(id, "Серия", "tv.example", "Источник", "tv.example.Art",
-            "example://series/" + id, null, position, duration);
+            "example://series/" + id, null, position, duration, 0);
     }
 }

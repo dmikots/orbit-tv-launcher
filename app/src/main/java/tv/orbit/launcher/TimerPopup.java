@@ -207,8 +207,7 @@ final class TimerPopup {
 
     private boolean handle(KeyEvent event) {
         int key=event.getKeyCode();
-        boolean escape=key==KeyEvent.KEYCODE_ESCAPE && (host==null || host.airMouseEnabled());
-        if(!escape && key!=KeyEvent.KEYCODE_BACK && key!=KeyEvent.KEYCODE_DPAD_CENTER && key!=KeyEvent.KEYCODE_ENTER &&
+        if(key!=KeyEvent.KEYCODE_BACK && key!=KeyEvent.KEYCODE_DPAD_CENTER && key!=KeyEvent.KEYCODE_ENTER &&
             key!=KeyEvent.KEYCODE_NUMPAD_ENTER)return false;
         if(event.getAction()==KeyEvent.ACTION_DOWN && event.getRepeatCount()==0)armedKey=key;
         if(event.getAction()==KeyEvent.ACTION_UP) {
