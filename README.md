@@ -11,6 +11,8 @@
 
 ![Приложения и ряд «Продолжить просмотр» на главной Orbit](media/home.png)
 
+На снимках главного экрана и меню плитки показана тестовая версия **1.1.1-rc1**. Выше доступны файлы стабильной версии 1.1.0.
+
 ## Продолжить просмотр
 
 Откройте **Настройки → Главный экран → Продолжить просмотр**. Если Android запросит доступ к списку телепрограмм, разрешите чтение. В ряду появятся фильмы и сериалы из приложений, которые передают телевизору данные о просмотре. Выберите карточку и нажмите ОК, чтобы вернуться в приложение.
@@ -18,6 +20,8 @@
 В пункте **«Скрывать карточки через»** можно выбрать 1, 3, 7, 14, 30 или 90 дней с последнего просмотра. Например, если вы выбрали 7 дней и продолжили смотреть фильм в пятницу, карточка останется до следующей пятницы. История в видеосервисе сохранится.
 
 По умолчанию выбран вариант «Не скрывать». Если приложение не передало дату просмотра, карточка останется в ряду. На снимках показаны примеры с тестового телевизора.
+
+В 1.1.1-rc1 Orbit показывает обложку из приложения или загружает её по ссылке видеосервиса. Если картинки нет или она недоступна, остаётся значок приложения. Загруженные обложки хранятся только в оперативной памяти.
 
 <p>
   <img src="media/watch-next.png" alt="Выбранный выпуск с обложкой, источником и прогрессом" width="49%">
@@ -50,6 +54,8 @@
 <summary>English</summary>
 
 Orbit is a free home screen for Android TV and Google TV. It has no ads, subscriptions or paid features. Arrange your apps, choose a wallpaper and switch to available HDMI inputs. On compatible TVs, resume films and shows from supported apps. You can hide cards after 1, 3, 7, 14, 30 or 90 days since you last watched. By default, Orbit keeps all available cards.
+
+The home and tile menu screenshots show 1.1.1-rc1. It can load artwork from supported streaming services. If artwork is unavailable, the card shows the app icon.
 
 [Download Orbit 1.1.0](https://github.com/dmikots/orbit-tv-launcher/releases/tag/v1.1.0). Choose Home to set Orbit as your launcher on compatible TVs, or Preview to try it as a regular app.
 

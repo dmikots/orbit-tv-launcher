@@ -207,6 +207,12 @@ public final class OrbitSources {
         return null;
     }
 
+    CoverReference watchNextCover(String owner, String raw) {
+        if (raw != null && raw.startsWith("content://"))
+            return CoverReference.local(raw.length() <= 4096 ? localPublisherImage(owner, raw) : null);
+        return CoverReference.network(owner, raw);
+    }
+
     private Intent offer(ServiceLink service) {
         Uri target = Uri.parse(service.appUrl());
         for (String packageName : service.provider.packages) {

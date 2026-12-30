@@ -233,18 +233,18 @@ final class AppTileActions {
         if(name!=null && row!=null)uninstalling=new Selection(name,row,pending.getInt("column"));
     }
 
-    private static final int PAPER=0xfffffcf7, INK=0xff112039, DANGER=0xffa01321;
+    private static final int PAPER=0xfffef9f4, INK=0xff151f31, DANGER=0xffa01321;
     static void render(MainActivity host,Stage s,HomeRenderer renderer,Panel page) {
         s.previewViewport(0,0,960);
         renderer.renderBackdrop(host.layout);
         s.viewport(false);
         boolean large=host.layout.largeText;
-        int width=(page.deletion==Deletion.DETAILS?247:207)+(large?22:0);
-        int row=large?47:42, height=row*3+23;
+        int width=(page.deletion==Deletion.DETAILS?247:202)+(large?22:0);
+        int row=large?47:42, height=row*3+24;
         int center=renderer.anchorCenter, bottom=renderer.anchorBottom;
         int x=AppActionModel.popupLeft(center,width);
-        int tip=Math.max(11,Math.min(17,Math.round(renderer.anchorSize*.17f)));
-        int y=Math.min(540-height-19,bottom+tip+16);
+        int tip=AppActionModel.popupTip(renderer.anchorSize);
+        int y=AppActionModel.popupTop(bottom,tip,height);
         // Keep the tip on the selected tile even when the body has to move inward.
         s.shape(x-2,y+2,width+4,height+2,17,0x31000000,0x16000000,2);
         s.panelArt(new Glyph("tip",PAPER),center-tip*.66f,y-tip,tip*1.32f,tip+1);

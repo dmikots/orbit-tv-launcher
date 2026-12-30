@@ -4,6 +4,7 @@ import android.annotation.TargetApi;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
 import android.graphics.drawable.AdaptiveIconDrawable;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.ColorDrawable;
@@ -19,16 +20,17 @@ final class TileIcons {
     Drawable get(Drawable original) {
         if(!foregrounds.containsKey(original)) {
             Drawable foreground=Build.VERSION.SDK_INT>=26?Adaptive.foreground(original):null;
-            foregrounds.put(original,foreground!=null?foreground:Legacy.foreground(original));
+            Drawable prepared=Raster.prepare(foreground==null?original:foreground,foreground==null);
+            foregrounds.put(original,prepared!=null?prepared:foreground);
         }
         Drawable foreground=foregrounds.get(original);
         return foreground==null?original:foreground;
     }
 
-    static final class Legacy {
+    static final class Raster {
         static final int SIZE=192;
 
-        static Drawable foreground(Drawable original) {
+        static Drawable prepare(Drawable original,boolean stripMatte) {
             Drawable.ConstantState state=original.getConstantState();
             if(state==null)return null;
             Bitmap bitmap=Bitmap.createBitmap(SIZE,SIZE,Bitmap.Config.ARGB_8888);
@@ -43,11 +45,22 @@ final class TileIcons {
                 copy.draw(new Canvas(bitmap));
                 int[] pixels=new int[SIZE*SIZE];
                 bitmap.getPixels(pixels,0,SIZE,0,0,SIZE,SIZE);
-                if(!stripWhiteMatte(pixels))return null;
-                bitmap.setPixels(pixels,0,SIZE,0,0,SIZE,SIZE);
-                Drawable foreground=new BitmapDrawable(null,bitmap);
+                boolean[] matte=stripMatte?findWhiteMatte(pixels):null;
+                boolean inset=needsInset(pixels,matte);
+                if(matte==null && !inset)return null;
+                if(matte!=null) {
+                    clearMatteAndSoftenEdge(pixels,matte);
+                    bitmap.setPixels(pixels,0,SIZE,0,0,SIZE,SIZE);
+                }
+                if(inset) {
+                    Bitmap centered=Bitmap.createBitmap(SIZE,SIZE,Bitmap.Config.ARGB_8888);
+                    Canvas canvas=new Canvas(centered);
+                    canvas.scale(.77f,.77f,SIZE/2f,SIZE/2f);
+                    canvas.drawBitmap(bitmap,0,0,new Paint(Paint.FILTER_BITMAP_FLAG));
+                    return new BitmapDrawable(null,centered);
+                }
                 retained=true;
-                return foreground;
+                return new BitmapDrawable(null,bitmap);
             } catch(RuntimeException unavailable) {
                 return null;
             } finally {
@@ -55,7 +68,25 @@ final class TileIcons {
             }
         }
 
-        static boolean stripWhiteMatte(int[] pixels) {
+        private static boolean needsInset(int[] pixels,boolean[] matte) {
+            int left=SIZE, top=SIZE, right=-1, bottom=-1, painted=0;
+            for(int y=0;y<SIZE;y++)for(int x=0;x<SIZE;x++) {
+                int index=y*SIZE+x;
+                if((matte!=null && matte[index]) || (pixels[index]>>>24)<128)continue;
+                left=Math.min(left,x);
+                top=Math.min(top,y);
+                right=Math.max(right,x);
+                bottom=Math.max(bottom,y);
+                painted++;
+            }
+            int width=right-left+1,height=bottom-top+1;
+            // Only artwork that occupies most of the icon canvas needs extra breathing room.
+            // Small marks and sparse silhouettes retain their original bounds.
+            return Math.max(width,height)>=SIZE*.82f && Math.min(width,height)>=SIZE*.60f
+                && painted>=SIZE*SIZE*.25f;
+        }
+
+        private static boolean[] findWhiteMatte(int[] pixels) {
             // A plain white surround must reach all four sides, allowing transparent padding.
             int sides[]={0,SIZE-1,0,SIZE*(SIZE-1)};
             int inward[]={1,-1,SIZE,-SIZE};
@@ -71,7 +102,7 @@ final class TileIcons {
                     }
                     samples++;
                 }
-                if(white*5<samples*4)return false;
+                if(white*5<samples*4)return null;
             }
 
             boolean[] exterior=new boolean[pixels.length];
@@ -107,9 +138,57 @@ final class TileIcons {
                 if(most>=120 && most-least>=35)chromatic++;
             }
             if(white<pixels.length/4 || painted<pixels.length/40 || painted>pixels.length*2/3 ||
-                dark*5>painted || chromatic*3<painted)return false;
-            for(int i=0;i<tail;i++)pixels[queue[i]]=0;
-            return true;
+                dark*5>painted || chromatic*3<painted)return null;
+            return exterior;
+        }
+
+        private static void clearMatteAndSoftenEdge(int[] pixels,boolean[] exterior) {
+            int[] source=pixels.clone();
+            for(int index=0;index<pixels.length;index++) {
+                if(exterior[index]) {
+                    pixels[index]=0;
+                    continue;
+                }
+                int pixel=source[index],alpha=pixel>>>24;
+                if(alpha<160 || isWhite(pixel))continue;
+                int x=index%SIZE,y=index/SIZE;
+                if(touchesMatte(exterior,x,y))pixels[index]=unblendWhite(source,exterior,x,y,pixel,alpha);
+            }
+        }
+
+        private static boolean touchesMatte(boolean[] exterior,int x,int y) {
+            // Only the two pixels next to the connected exterior can carry its white fringe.
+            for(int i=Math.max(0,y-2);i<=Math.min(SIZE-1,y+2);i++) {
+                for(int j=Math.max(0,x-2);j<=Math.min(SIZE-1,x+2);j++) {
+                    if(exterior[i*SIZE+j])return true;
+                }
+            }
+            return false;
+        }
+
+        private static int unblendWhite(int[] source,boolean[] exterior,int x,int y,int pixel,int alpha) {
+            int red=255-((pixel>>>16)&255),green=255-((pixel>>>8)&255),blue=255-(pixel&255);
+            int result=pixel,bestStrength=0;
+            for(int i=Math.max(0,y-3);i<=Math.min(SIZE-1,y+3);i++) {
+                for(int j=Math.max(0,x-3);j<=Math.min(SIZE-1,x+3);j++) {
+                    int index=i*SIZE+j,solid=source[index];
+                    if(exterior[index] || (solid>>>24)<245)continue;
+                    int r=255-((solid>>>16)&255),g=255-((solid>>>8)&255),b=255-(solid&255);
+                    int strength=r*r+g*g+b*b;
+                    if(strength<=bestStrength)continue;
+                    // The RGB difference from white must match a fractional coverage of the
+                    // nearby ink. Move the white contribution from the color to transparency.
+                    int coverage=(255*(red*r+green*g+blue*b)+strength/2)/strength;
+                    if(coverage<=0 || coverage>=245)continue;
+                    if(Math.abs(255*red-coverage*r)>18*255 ||
+                       Math.abs(255*green-coverage*g)>18*255 ||
+                       Math.abs(255*blue-coverage*b)>18*255)continue;
+                    int opacity=(alpha*coverage+127)/255;
+                    result=(opacity<<24)|(solid&0x00ffffff);
+                    bestStrength=strength;
+                }
+            }
+            return result;
         }
 
         private static int visit(int[] pixels,boolean[] exterior,int[] queue,int tail,int index) {

@@ -35,13 +35,16 @@ final class Stage extends FrameLayout {
     private final Runnable render;
     private float scale,x0,y0;
     private LoopVideo video;
-    private Bitmap lastLoopPoster,leftShade;
+    private Bitmap lastLoopPoster,leftShade,backdrop;
+    final CoverLoader covers;
+    private final GlassSurface glassSurface=new GlassSurface();
     private boolean videoActive,videoUsed,loopSceneUsed;
     boolean preview;
 
     Stage(MainActivity context,Runnable render) {
         super(context);
         this.render = render;
+        covers=new CoverLoader(context,render);
         setBackgroundColor(BG);
         setFocusable(false);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -52,9 +55,19 @@ final class Stage extends FrameLayout {
         if(video!=null)video.hide();
         loader.shutdownNow();
         posterLoader.shutdownNow();
-        images.evictAll();
+        trim();
+        covers.close();
     }
-    void trim() { images.evictAll(); lastLoopPoster=null; }
+    void trim() {
+        images.evictAll();
+        lastLoopPoster=backdrop=null;
+        glassSurface.clear();
+        covers.trim();
+    }
+    void glass(int x,int y,int width,int height,int radius,int color,int transparency,int dim,boolean focused) {
+        if(transparency==100)return;
+        panel(x,y,width,height).setBackground(glassSurface.tile(getResources(),backdrop,x,y,width,height,radius,color,transparency,dim,focused));
+    }
     void videoActive(boolean active) {
         videoActive=active;
         if(video!=null)video.active(active);
@@ -64,7 +77,7 @@ final class Stage extends FrameLayout {
         post(render);
     }
     void begin() {
-        motion.begin(); focusColor=FG;
+        motion.begin(); focusColor=FG; backdrop=null;
         videoUsed=false;
         loopSceneUsed=false;
         nLabels = nImages = nPanels = nTargets = z = 0;
@@ -95,6 +108,7 @@ final class Stage extends FrameLayout {
             if(v.getVisibility() == GONE) break;
             v.setVisibility(GONE);
             if (v instanceof ImageView) ((ImageView)v).setImageDrawable(null);
+            if (views==panels) v.setBackground(null);
         }
     }
     void end() {
@@ -274,6 +288,7 @@ final class Stage extends FrameLayout {
     }
     boolean scene(Layout l,String path,int height) {
         if(!art(path,0,0,960,height,0)) return false;
+        backdrop=images.get(path);
         if(!preview && l.motion && l.mode!=1 && (android.os.Build.VERSION.SDK_INT<26 || android.animation.ValueAnimator.areAnimatorsEnabled()))
             motion.bind(pictures.get(nImages-1),path,l.strongMotion);
         return true;
@@ -283,8 +298,9 @@ final class Stage extends FrameLayout {
         String path="loop-poster:"+key;
         loopSceneUsed=true;
         if(art(path,0,0,960,540,0)) {
-            lastLoopPoster=images.get(path);
+            backdrop=lastLoopPoster=images.get(path);
         } else if(lastLoopPoster!=null && !missing.contains(path)) {
+            backdrop=lastLoopPoster;
             showBitmap(lastLoopPoster,0,0,960,540,0,false);
         } else {
             shade(0,0,960,540,GradientDrawable.Orientation.TL_BR,0xff293a4c,0xff171c2d,0xff2e3b46);
@@ -298,6 +314,12 @@ final class Stage extends FrameLayout {
         videoUsed=true;
         place(video.view(),0,0,960,540);
         video.show(scene,preview);
+    }
+    boolean cover(tv.orbit.launcher.data.ContinueWatching item,int x,int y,int w,int h,int radius) {
+        Bitmap bitmap=covers.get(item);
+        if(bitmap==null)return false;
+        showBitmap(bitmap,x,y,w,h,radius,false);
+        return true;
     }
     boolean art(String path,float x,float y,float w,float h,float radius) {
         if(path==null || path.isEmpty() || missing.contains(path)) return false;

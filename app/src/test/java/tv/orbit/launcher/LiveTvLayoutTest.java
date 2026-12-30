@@ -111,9 +111,10 @@ public final class LiveTvLayoutTest {
         int height = HomeRenderer.PLAY_NEXT_HEIGHT;
         int gap = HomeRenderer.PLAY_NEXT_GAP;
         assert capacity == 3;
-        assert 2 * HomeRenderer.MARGIN + capacity * width + (capacity - 1) * gap == 960;
+        assert 2 * HomeRenderer.PLAY_NEXT_MARGIN + capacity * width + (capacity - 1) * gap == 960;
         assert width / (float) height > 2.4f && width / (float) height < 2.5f;
-        assert gap >= 14 : "Keep clearance for the focus outline";
+        assert gap >= 7 && gap <= 9 : "Allow the 5-unit focus ring and keep cards together";
+        assert width == 284 && height == 116;
         assert 366 + 31 + height + 7 <= 520 : "Leave room under the focused card in the grid";
         assert HomeRenderer.playNextStart(0, 0) == 0;
         for (int count = 1; count <= 8; count++) {

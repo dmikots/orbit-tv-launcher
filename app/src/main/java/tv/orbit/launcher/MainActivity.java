@@ -158,6 +158,24 @@ public final class MainActivity extends Activity {
         editor.checkpoint();
         super.onStop();
     }
+    void trimWatchNextCovers() { stage.covers.trim(); }
+
+    @Override public void dump(String prefix,java.io.FileDescriptor fd,java.io.PrintWriter writer,String[] args) {
+        if(args!=null && Arrays.asList(args).contains("orbit-covers")) {
+            if(stage!=null && home!=null) {
+                if(pages.isEmpty() && home.index>=0 && home.index<home.rows.size()) {
+                    Home.Row row=home.row();
+                    String section=Home.PLAY_NEXT.equals(row.key)?"watch":
+                        "top".equals(row.key)?"top":"apps".equals(row.key)?"apps":"other";
+                    writer.println("OrbitCover focus="+section+" column="+home.column(row));
+                }
+                stage.covers.dump(writer,home.continueWatching);
+            }
+            return;
+        }
+        super.dump(prefix,fd,writer,args);
+    }
+
     @Override protected void onDestroy() {
         playNext.close();
         weather.close();

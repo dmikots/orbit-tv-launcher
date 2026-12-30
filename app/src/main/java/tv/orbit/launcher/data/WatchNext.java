@@ -58,10 +58,10 @@ final class WatchNext {
                     label = publisherLabel(owner);
                     labels.put(owner, label);
                 }
-                String art = sources.localPublisherImage(owner, cursor.getString(5));
-                if (art == null) art = sources.localPublisherImage(owner, cursor.getString(6));
                 ContinueWatching row = ContinueWatching.from(cursor.getLong(0), title, owner, label,
-                    intent.getComponent().getClassName(), intent.getDataString(), art, cursor.getLong(8), cursor.getLong(9), lastEngagement);
+                    intent.getComponent().getClassName(), intent.getDataString(),
+                    sources.watchNextCover(owner, cursor.getString(5)), sources.watchNextCover(owner, cursor.getString(6)),
+                    cursor.getLong(8), cursor.getLong(9), lastEngagement);
                 if (row != null) result.add(row);
             }
         } catch (RuntimeException unavailable) {

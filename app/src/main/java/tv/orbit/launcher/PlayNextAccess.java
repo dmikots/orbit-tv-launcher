@@ -182,6 +182,7 @@ final class PlayNextAccess {
     void sync() {
         if(Build.VERSION.SDK_INT<26 || !active(host.layout)) {
             stopReading();
+            host.trimWatchNextCovers();
             host.home.continueWatching=Collections.emptyList();
             host.home.continueWatchingLoaded=true;
             failed=false;

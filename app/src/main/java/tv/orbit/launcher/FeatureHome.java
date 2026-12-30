@@ -50,7 +50,7 @@ final class FeatureHome {
         int transparency=appTile && !(selected && v.frame==1)?h.layout.appTransparency:CellAppearance.DEFAULT;
         boolean shortcut=film==null && program==null;
         int color=h.fill(v,selected,CellAppearance.APP_GRID);
-        if(shortcut)h.glassCell(x,y,width,height,h.radius(),color,transparency);
+        if(shortcut)h.glassCell(x,y,width,height,h.radius(),color,transparency,selected);
         else s.box(x,y,width,height,h.radius(),color);
         if(!s.art(path,x,y,width,height,h.radius())) {
             int side=Math.min((wrap?86:100)+(v.size-1)*8,iconLimit), left=x+(width-side)/2;

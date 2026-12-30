@@ -20,8 +20,8 @@ final class HomeRenderer {
     float extra;
     final Paint measure=new Paint(Paint.ANTI_ALIAS_FLAG);
     static final int MARGIN=48, INK=0xff0a0b0c;
-    static final int PLAY_NEXT_CAPACITY=3, PLAY_NEXT_GAP=15, PLAY_NEXT_HEIGHT=114;
-    static final int PLAY_NEXT_WIDTH=(960-2*MARGIN-(PLAY_NEXT_CAPACITY-1)*PLAY_NEXT_GAP)/PLAY_NEXT_CAPACITY;
+    static final int PLAY_NEXT_CAPACITY=3, PLAY_NEXT_MARGIN=47, PLAY_NEXT_GAP=7, PLAY_NEXT_HEIGHT=116;
+    static final int PLAY_NEXT_WIDTH=(960-2*PLAY_NEXT_MARGIN-(PLAY_NEXT_CAPACITY-1)*PLAY_NEXT_GAP)/PLAY_NEXT_CAPACITY;
     static final int[] ACCENT={Color.WHITE,0xff85f6ce,0xff87d8ff,0xffffca65,0xffd9adff};
     static final int[] COLORS={0,0xff212631,0xff125c82,0xff5442ae,0xff82edc4,0xffffbd53,0xffffa7be,Color.WHITE};
     static final Layout.Style PLAIN=new Layout.Style();
@@ -104,13 +104,8 @@ final class HomeRenderer {
         if(selected && v.frame==1)return focusColor(v);
         return v.fill==0?normal:COLORS[v.fill];
     }
-    void glassCell(int x,int y,int w,int h,int radius,int color,int transparency) {
-        int base=CellAppearance.fill(color,transparency);
-        if((base>>>24)==0)return;
-        s.roundedShade(x,y,w,h,radius,TOP_BOTTOM,
-            CellAppearance.lightened(base,42),CellAppearance.lightened(base,12),base,
-            CellAppearance.lightened(base,5),CellAppearance.lightened(base,23));
-        s.shape(x,y,w,h,radius,0,CellAppearance.fade(0x43f4ebdc,transparency),.85f);
+    void glassCell(int x,int y,int w,int h,int radius,int color,int transparency,boolean focused) {
+        s.glass(x,y,w,h,radius,color,transparency,WallpaperLighting.homeDim(layout.dim)>>>24,focused);
     }
     void frame(Layout.Style v,int x,int y,int w,int h,int radius){
         int c=focusColor(v);
@@ -343,23 +338,26 @@ final class HomeRenderer {
         int end=Math.min(start+PLAY_NEXT_CAPACITY,row.ids.size());
         for(int i=start;i<end;i++) {
             ContinueWatching item=model.continuation(row.ids.get(i));
-            int x=MARGIN+(i-start)*step,rad=radius()+4;
+            int x=PLAY_NEXT_MARGIN+(i-start)*step,rad=radius()+4;
             Layout.Style v=style(row,i);
             boolean on=focused(row,i);
-            glassCell(x,top,width,height,rad,fill(v,on&&styledFocus(),CellAppearance.APP_SHELF),layout.appTransparency);
-            s.roundedShade(x,top,width,height,rad,TOP_BOTTOM,0x7507090c,0x6507090c,0x9207090c);
-            s.shape(x,top,width,height,rad,0,0x52ffffff,1);
+            glassCell(x,top,width,height,rad,fill(v,on&&styledFocus(),CellAppearance.APP_SHELF),layout.appTransparency,on);
+            // Keep the bevel clear. Only the text and progress track need extra contrast.
+            s.roundedShade(x+1,top+1,width-2,height-2,rad-1,LEFT_RIGHT,
+                0x00070a10,0x00070a10,0x64070a10,0x70070a10,0x59070a10);
             Drawable icon=null;
             for(TvApp app:model.apps)if(!app.input && item.publishedBy(app.packageName)) {
                 icon=app.icon;
                 if(icon!=null)break;
             }
-            int pad=9, cover=height-2*pad;
-            if(!s.art(item.artUri,x+pad,top+pad,cover,cover,12)) {
-                if(icon!=null)s.icon(icon,x+pad+2,top+pad+2,cover-4);
-                else s.icon(fallback,x+pad+24,top+pad+24,cover-48);
+            int pad=8, cover=height-2*pad, coverWidth=cover+9;
+            if(s.cover(item,x+pad,top+pad,coverWidth,cover,12)) {
+                s.shape(x+pad,top+pad,coverWidth,cover,12,0,0x2dffffff,.6f);
+            } else {
+                if(icon!=null)s.icon(icon,x+pad+5,top+pad+2,cover-4);
+                else s.icon(fallback,x+pad+28,top+pad+24,cover-48);
             }
-            int left=x+pad+cover+14, room=x+width-13-left;
+            int left=x+pad+coverWidth+15, room=x+width-12-left;
             int sourceLeft=left;
             if(icon!=null) {
                 s.icon(icon,left,top+12,22);
@@ -371,10 +369,10 @@ final class HomeRenderer {
             int sourceRoom=room-(sourceLeft-left);
             s.text(source,sourceLeft,top+11,sourceRoom,24,fit(source,sourceRoom,14+extra,12+extra),FG,true);
             s.textShadow(2.5f,0xee000000);
-            s.label(playNextTitle(item.title,room,18+extra),left,top+41,room,50,18+extra,Color.WHITE,true,2,false);
+            s.label(playNextTitle(item.title,room,19+extra),left,top+40,room,50,19+extra,Color.WHITE,true,2,false);
             s.textShadow(2.5f,0xdd000000);
-            s.box(left,top+height-17,room,5,2.5f,0x5cffffff);
-            s.box(left,top+height-17,item.progressWidth(room),5,2.5f,0xfffffbf4);
+            s.box(left,top+height-19,room,5,2.5f,0x5cffffff);
+            s.box(left,top+height-19,item.progressWidth(room),5,2.5f,0xfffffbf4);
             if(on)frame(v,x,top,width,height,rad);
             hit(row,i,x,top,width,height);
         }
@@ -423,7 +421,7 @@ final class HomeRenderer {
             int bg=fill(v,styled,apps?CellAppearance.APP_SHELF:TILE);
             int transparency=apps && (id.equals("all") || app!=null && !app.input) && !(styled && v.frame==1)
                 ?layout.appTransparency:CellAppearance.DEFAULT;
-            if(apps)glassCell(x,top,w,h,rad,bg,transparency);
+            if(apps)glassCell(x,top,w,h,rad,bg,transparency,on);
             else s.box(x,top,w,h,rad,bg);
             if(apps){
                 Integer chosen=layout.here().sizes.get(id);
@@ -448,7 +446,7 @@ final class HomeRenderer {
                 float size=fit(caption,width+3,15.5f+extra+(v.size-1)*2,13+(v.size-1));
                 s.label(caption,MARGIN+(i-start)*step-4,y+height+9,width+8,26,size,styled?Color.WHITE:0xffe6ebf4,styled,1,apps);
                 s.font(v.font);
-                s.textShadow(1.2f,0f,Color.BLACK);
+                s.textShadow(2.2f,.6f,Color.BLACK);
             }
             hit(r,i,x,top,w,h);
         }

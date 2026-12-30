@@ -29,6 +29,14 @@ final class AppActionModel {
         return Math.max(32,Math.min(center-width/2,960-32-width));
     }
 
+    static int popupTip(int tileSize) {
+        return Math.max(12,Math.min(20,Math.round(tileSize*.19f)));
+    }
+
+    static int popupTop(int tileBottom,int tip,int height) {
+        return Math.min(540-height-19,tileBottom+tip+19);
+    }
+
     static int neighbor(int oldColumn,int count) {
         return Math.max(0,Math.min(oldColumn,count-1));
     }

@@ -22,10 +22,18 @@ public final class AppTileActionsTest {
         assert AppActionModel.popupPosition(0,0,-1,3)==0;
         assert AppActionModel.popupPosition(2,0,1,3)==2;
         assert AppActionModel.popupPosition(1,0,-1,3)==0;
-        for(int width:new int[]{207,229,247,269})for(int center:new int[]{68,90,480,892}) {
+        for(int width:new int[]{202,224,247,269})for(int center:new int[]{68,90,480,892}) {
             int left=AppActionModel.popupLeft(center,width);
             assert left>=32 && left+width<=928;
             assert center>=left+20 && center<=left+width-20;
+        }
+        assert AppActionModel.popupTip(88)==17;
+        assert AppActionModel.popupTop(314,17,150)==350;
+        int gridTip=AppActionModel.popupTip(113);
+        assert gridTip==20;
+        for(int height:new int[]{150,165}) {
+            int top=AppActionModel.popupTop(322,gridTip,height);
+            assert top-gridTip>=334 && top+height<=521;
         }
         assert AppActionModel.neighbor(2,2)==1;
         assert AppActionModel.neighbor(1,4)==1;
